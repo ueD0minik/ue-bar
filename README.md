@@ -52,9 +52,20 @@ using everything as usual.
   for example to switch it on when OBS starts). It works at once on all open windows, no restart.
 - While it is on, a small crossed-out eye shows in the header of the open panel and the tray tooltip
   says so. Nothing extra is shown while the bar is collapsed.
+- **Also out of the window lists** (since 1.8.0): while it is on, the windows of ue Bar are tool windows – they do
+  not appear in the window picker of OBS ("Window capture"), Teams or Discord, nor in Alt+Tab, the task view or the
+  taskbar. Together: in a stream they are neither visible nor selectable. Switching off brings everything back at
+  once, without moving a window.
 - **What it does not do:** it is no protection against malware running under your own account – such
   a program can still read what ue Bar shows. It only keeps the windows out of screen sharing and
-  recordings.
+  recordings. And the plain **existence** of a window cannot be hidden: a program that asks Windows directly for all
+  windows still finds them. Hiding that would mean reaching into other programs (hooks, injected code) – a technique
+  of malware, unreliable and flagged by virus scanners; ue Bar does not do it.
+- **Name of the windows** (Settings → General → Privacy): with the protection off, other programs list the windows
+  under their title – e.g. OBS as `[ueBar.exe]: ue Bar`. You can give them an own name, e.g. "Space Shuttle" (at most
+  40 characters): then OBS shows `[ueBar.exe]: Space Shuttle`, a pin `Space Shuttle – Pin`. Only the titles change –
+  the program stays "ue Bar": process and file `ueBar.exe`, publisher, icon, Task Manager, autostart, "Apps &
+  features"; the tray tooltip shows "Space Shuttle (ue Bar)". ue Bar never renames files or poses as another program.
 - **Side effects:** while it is on, you cannot take pictures of ue Bar yourself either – switch it off
   for screenshots of the bar. Remote desktop and remote help do not see the bar either. Messages and
   questions of ue Bar are its own windows and are hidden, too. What belongs to Windows stays visible: file dialogs
@@ -79,6 +90,10 @@ Plugins can offer actions for content – for example the
 The answer appears in a window of ue Bar: copy, pin, **paste** into the window the text came from (e.g. the corrected
 text straight back into Word), ask a follow-up. A plugin gets content only when you start one of its actions; the
 conversation is forgotten when you close the window.
+
+Good to know: what `Win + Alt + C` copies in the other app for a moment can end up in the **built-in Win+V history of
+Windows** (if that is switched on) – the other app makes that copy, ue Bar cannot mark it. The old content it puts back
+does not count twice, and the clipboard history of ue Bar ignores the moment.
 
 ## Pins
 

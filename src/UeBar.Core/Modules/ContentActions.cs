@@ -16,6 +16,21 @@ public interface IHostContentActionUi
 
     /// <summary>Opens the answer window for the session (the window owns it from now on and disposes it when it closes).</summary>
     void Show(ContentActionSession session);
+
+    /// <summary>P3-1-Fix 1: an action could not start – the user sees why (never silently nothing).</summary>
+    void ShowProblem(ContentActionProblem problem, string? actionLabel)
+    {
+    }
+}
+
+/// <summary>Why an action did not start (P3-1-Fix 1).</summary>
+public enum ContentActionProblem
+{
+    /// <summary>The plugin is not running or no longer offers the action.</summary>
+    ActionGone,
+
+    /// <summary>The content has no kind the action works with.</summary>
+    WrongContent,
 }
 
 /// <summary>
@@ -99,15 +114,23 @@ public sealed class ContentActionService
     {
         ArgumentNullException.ThrowIfNull(content);
         start ??= new ContentActionStart();
-        if (Ui is not { } ui || Find(moduleId, actionId) is not { } action)
+        if (Ui is not { } ui)
         {
+            return false;
+        }
+
+        if (Find(moduleId, actionId) is not { } action)
+        {
+            _log.Warn(callerModuleId, $"Content action {moduleId}/{actionId}: not offered (plugin stopped or action gone)");
+            ui.ShowProblem(ContentActionProblem.ActionGone, null);
             return false;
         }
 
         var ownChat = start.Origin == ContentOrigin.Chat && string.Equals(callerModuleId, moduleId, StringComparison.OrdinalIgnoreCase);
         if ((content.Kinds & action.Action.Kinds) == 0 && !(ownChat && content.IsEmpty))
         {
-            _log.Info(callerModuleId, $"Content action {moduleId}/{actionId}: content does not fit ({content.Kinds})");
+            _log.Warn(callerModuleId, $"Content action {moduleId}/{actionId}: content does not fit ({content.Kinds})");
+            ui.ShowProblem(ContentActionProblem.WrongContent, action.Action.Label);
             return false;
         }
 

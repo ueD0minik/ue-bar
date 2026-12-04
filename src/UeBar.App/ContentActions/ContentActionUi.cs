@@ -106,6 +106,11 @@ internal sealed class ContentActionUi : IHostContentActionUi
 
     public void Toast(string text) => Notice?.Invoke(text);
 
+    /// <summary>P3-1-Fix 1: an action could not start – a visible notice instead of nothing.</summary>
+    public void ShowProblem(ContentActionProblem problem, string? actionLabel) => Toast(problem == ContentActionProblem.WrongContent
+        ? Loc.F("Actions_WrongContent", actionLabel ?? "")
+        : Loc.Get("Actions_Gone"));
+
     private static string Describe(ContentItem content) =>
         content.Text is { Length: > 0 } text ? Loc.F("Actions_Text", text.Length)
         : content.ImagePng is { Length: > 0 } ? Loc.Get("Actions_Image")

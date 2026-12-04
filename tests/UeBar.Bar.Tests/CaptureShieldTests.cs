@@ -48,6 +48,19 @@ public sealed class CaptureShieldTests
             Affinity[window] = affinity;
             return true;
         }
+
+        public Dictionary<IntPtr, long> Styles { get; } = [];
+
+        public List<(IntPtr Window, bool InTaskbar)> TaskbarChanges { get; } = [];
+
+        public long GetExStyle(IntPtr window) => Styles.GetValueOrDefault(window);
+
+        public bool SetExStyle(IntPtr window, long exStyle, bool inTaskbar)
+        {
+            Styles[window] = exStyle;
+            TaskbarChanges.Add((window, inTaskbar));
+            return true;
+        }
     }
 
     [Fact]
@@ -194,5 +207,103 @@ public sealed class CaptureShieldTests
         Assert.False(HangDumpCommand.TryParse(["--hang-dump", "x", @"C:\data\haenger.dmp"], out _, out _));
         Assert.False(HangDumpCommand.TryParse(["--hang-dump", "-1", @"C:\data\haenger.dmp"], out _, out _));
         Assert.False(HangDumpCommand.TryParse(["--hang-dump", "4242", "haenger.dmp"], out _, out _));      // only full paths
+    }
+}
+
+/// <summary>P3-1-Fix 1: the same switch also takes the windows out of the window lists (tool window style).</summary>
+public sealed class CaptureShieldListTests
+{
+    private const long Tool = CaptureShieldSupport.ToolWindow;
+    private const long App = CaptureShieldSupport.AppWindow;
+    private const long Other = 0x100; // WS_EX_WINDOWEDGE – stays as it is
+
+    [Fact]
+    public void Style_math_keeps_every_other_bit()
+    {
+        Assert.Equal(Tool | Other, CaptureShield.ListStyle(App | Other, hidden: true));
+        Assert.Equal(App | Other, CaptureShield.ListStyle(App | Other, hidden: false));
+        Assert.Equal(Tool, CaptureShield.ListStyle(Tool, hidden: true));
+    }
+
+    [Fact]
+    public void On_makes_tool_windows_off_brings_the_old_style_back_and_tool_windows_stay_untouched()
+    {
+        var windows = new ListFake();
+        windows.Add(1, App | Other);     // settings: taskbar button
+        windows.Add(2, Tool);            // bar: already a tool window
+        windows.Add(3, Other);           // a dialog with an owner
+        windows.Add(4, App, exempt: true);
+        var shield = new CaptureShield(windows, CaptureShieldMode.Exclude);
+        shield.Exempt(4);
+
+        shield.SetEnabled(true);
+        Assert.Equal(Tool | Other, windows.Styles[1]);
+        Assert.Equal(Tool, windows.Styles[2]);
+        Assert.Equal(Tool | Other, windows.Styles[3]);
+        Assert.Equal(App, windows.Styles[4]);
+        Assert.DoesNotContain(windows.TaskbarChanges, c => c.Window == 2 || c.Window == 4);
+        Assert.All(windows.TaskbarChanges, c => Assert.False(c.InTaskbar));
+
+        windows.TaskbarChanges.Clear();
+        shield.SetEnabled(false);
+        Assert.Equal(App | Other, windows.Styles[1]);
+        Assert.Equal(Tool, windows.Styles[2]);
+        Assert.Equal(Other, windows.Styles[3]);
+        Assert.Contains((new IntPtr(1), true), windows.TaskbarChanges);
+    }
+
+    [Fact]
+    public void A_window_that_appears_while_on_becomes_a_tool_window_before_it_is_seen()
+    {
+        var windows = new ListFake();
+        var shield = new CaptureShield(windows, CaptureShieldMode.Exclude);
+        shield.SetEnabled(true);
+        windows.Add(7, App, visible: false);
+        Assert.True(shield.WindowShown(7));
+        Assert.Equal(Tool, windows.Styles[7]);
+        Assert.False(shield.WindowShown(7)); // nothing to do twice
+
+        shield.SetEnabled(false);
+        Assert.Equal(App, windows.Styles[7]);
+    }
+
+    private sealed class ListFake : IShieldWindows
+    {
+        private readonly List<(IntPtr Window, bool Visible)> _windows = [];
+
+        public Dictionary<IntPtr, long> Styles { get; } = [];
+
+        public Dictionary<IntPtr, uint> Affinity { get; } = [];
+
+        public List<(IntPtr Window, bool InTaskbar)> TaskbarChanges { get; } = [];
+
+        public int LastError => 0;
+
+        public void Add(int id, long style, bool visible = true, bool exempt = false)
+        {
+            _windows.Add((id, visible));
+            Styles[id] = style;
+        }
+
+        public IReadOnlyList<IntPtr> OwnTopLevelWindows(bool visibleOnly) => [.. _windows.Where(w => !visibleOnly || w.Visible).Select(w => w.Window)];
+
+        public bool IsSystemDialog(IntPtr window) => false;
+
+        public uint GetAffinity(IntPtr window) => Affinity.GetValueOrDefault(window);
+
+        public bool SetAffinity(IntPtr window, uint affinity)
+        {
+            Affinity[window] = affinity;
+            return true;
+        }
+
+        public long GetExStyle(IntPtr window) => Styles.GetValueOrDefault(window);
+
+        public bool SetExStyle(IntPtr window, long exStyle, bool inTaskbar)
+        {
+            Styles[window] = exStyle;
+            TaskbarChanges.Add((window, inTaskbar));
+            return true;
+        }
     }
 }

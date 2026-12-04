@@ -54,6 +54,7 @@ internal sealed partial class BarWindow : Window
     public BarWindow()
     {
         InitializeComponent();
+        UeBar.App.Infrastructure.WindowNames.Apply(this, null);
         Shell.Background = _shellBrush;
         Shell.Clip = _clip;
         PanelLayer.Width = GridMetrics.PanelWidth;

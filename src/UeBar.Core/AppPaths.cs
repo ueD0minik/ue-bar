@@ -14,14 +14,58 @@ public sealed class AppPaths
     /// <summary>Environment variable for a different data folder (tests, portable use).</summary>
     public const string DataDirVariable = "UEBAR_DATA_DIR";
 
-    /// <summary>Default: %APPDATA%\ueBar – or the folder from <see cref="DataDirVariable"/>.</summary>
-    public static AppPaths Default { get; } = new(
+    /// <summary>Set to "1" by every test run (tests/Shared/TestIsolation.cs) – then the real folders are off limits.</summary>
+    public const string TestRunVariable = "UEBAR_TEST_RUN";
+
+    private static readonly Lazy<AppPaths> DefaultPaths = new(() => new AppPaths(Checked(
         IsCustom
             ? Path.GetFullPath(Environment.GetEnvironmentVariable(DataDirVariable)!)
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ueBar"));
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ueBar"))));
+
+    /// <summary>
+    /// Default: %APPDATA%\ueBar – or the folder from <see cref="DataDirVariable"/>. P3-1-Fix 1: in a test run (see
+    /// <see cref="IsTestRun"/>) the real folder throws – a test can never write to the user's data, log or instance lock.
+    /// </summary>
+    public static AppPaths Default => DefaultPaths.Value;
 
     /// <summary>Is a data folder other than %APPDATA%\ueBar in use?</summary>
     public static bool IsCustom => Environment.GetEnvironmentVariable(DataDirVariable) is { Length: > 0 };
+
+    /// <summary>Running inside a test host (the variable, or the process is a test host).</summary>
+    public static bool IsTestRun =>
+        Environment.GetEnvironmentVariable(TestRunVariable) == "1"
+        || System.Diagnostics.Process.GetCurrentProcess().ProcessName.StartsWith("testhost", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The folder for machine-local data (%LOCALAPPDATA%\ueBar, e.g. unpacked bundled plugins); in its own data folder below it.</summary>
+    public static string LocalRoot => Checked(IsCustom
+        ? Path.Combine(Default.Root, "local")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ueBar"));
+
+    /// <summary>The real folders of the user, never touched by tests.</summary>
+    public static IReadOnlyList<string> RealFolders =>
+    [
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ueBar"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ueBar"),
+    ];
+
+    /// <summary>The path, unless a test run would reach the user's real folders.</summary>
+    public static string Checked(string path)
+    {
+        if (IsTestRun)
+        {
+            var full = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar);
+            foreach (var real in RealFolders)
+            {
+                var root = Path.GetFullPath(real).TrimEnd(Path.DirectorySeparatorChar);
+                if (full.Equals(root, StringComparison.OrdinalIgnoreCase) || full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException($"A test tried to use the real ue Bar folder {root} – tests run with their own {DataDirVariable}.");
+                }
+            }
+        }
+
+        return path;
+    }
 
     public string Root { get; }
     public string Logs => Path.Combine(Root, "logs");

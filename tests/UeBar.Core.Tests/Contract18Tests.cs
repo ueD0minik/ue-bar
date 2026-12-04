@@ -75,6 +75,7 @@ public sealed class Contract18Tests
         var context = (IContentActions)env.Caller.Context!;
         Assert.False(await context.RunContentActionAsync("ai", "sum", ContentItem.FromImage([1, 2]), null, default));
         Assert.False(await context.RunContentActionAsync("ai", "nope", ContentItem.FromText("x"), null, default));
+        Assert.Equal([ContentActionProblem.WrongContent, ContentActionProblem.ActionGone], env.Ui.Problems); // shown to the user, not silent
         Assert.False(await context.RunContentActionAsync("other", "sum", ContentItem.FromText("x"), null, default));
 
         // Only the module's own chat may start without content.
@@ -230,6 +231,10 @@ public sealed class Contract18Tests
         public List<ContentActionSession> Shown { get; } = [];
 
         public List<ContentActionEntry> Offered { get; } = [];
+
+        public List<ContentActionProblem> Problems { get; } = [];
+
+        public void ShowProblem(ContentActionProblem problem, string? actionLabel) => Problems.Add(problem);
 
         public Func<IReadOnlyList<ContentActionEntry>, ContentActionEntry?> Choice { get; set; } = _ => null;
 

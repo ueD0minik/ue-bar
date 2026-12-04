@@ -410,7 +410,7 @@ This replaces the base layout (the previous one is backed up first). Device tabs
     <value>More</value>
   </data>
   <data name="Settings_WindowTitle" xml:space="preserve">
-    <value>ue Bar – Settings</value>
+    <value>Settings</value>
   </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Settings</value>
@@ -1346,10 +1346,10 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
     <value>Hide from screen captures</value>
   </data>
   <data name="Privacy_Switch_Hint" xml:space="preserve">
-    <value>All windows of ue Bar – bar, pins, Win+V choice, quick search, settings, menus and popups – are missing when the screen is shared or recorded (Teams, Discord, OBS, Snipping Tool, lessons). Switch quickly: tray menu or the quick command privat.</value>
+    <value>All windows of ue Bar – bar, pins, Win+V choice, quick search, settings, menus and popups – are missing when the screen is shared or recorded (Teams, Discord, OBS, Snipping Tool, lessons) and are left out of the window lists of other programs (window capture in OBS, Teams, Discord, Alt+Tab, Task View). Switch quickly: tray menu or the quick command privat.</value>
   </data>
   <data name="Privacy_Switch_Limits" xml:space="preserve">
-    <value>This is no protection against malware running under your own account. While it is on, ue Bar cannot be captured by you either (switch it off for pictures of it), and remote desktop or remote help do not see it. Windows dialogs such as "Save as" stay visible. The own screenshot (Win+Alt+S) keeps working.</value>
+    <value>This is no protection against malware running under your own account. While it is on, ue Bar cannot be captured by you either (switch it off for pictures of it), and remote desktop or remote help do not see it. Windows dialogs such as "Save as" stay visible. A program that asks Windows directly for all windows still finds them – only the picture and the window lists are hidden. The own screenshot (Win+Alt+S) keeps working.</value>
   </data>
   <data name="Privacy_Black_Hint" xml:space="preserve">
     <value>This Windows version can only show the windows as a black area on captures (hiding them completely needs Windows 10 version 2004 or newer).</value>
@@ -1497,5 +1497,26 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   </data>
   <data name="Response_Quote" xml:space="preserve">
     <value>“{0}”</value>
+  </data>
+  <data name="Pin_MoreActions" xml:space="preserve">
+    <value>More actions …</value>
+  </data>
+  <data name="Pin_ActionNoContent" xml:space="preserve">
+    <value>This pin has no content for the action.</value>
+  </data>
+  <data name="Pin_ActionFailed" xml:space="preserve">
+    <value>&quot;{0}&quot; could not start – is the plugin running?</value>
+  </data>
+  <data name="Actions_WrongContent" xml:space="preserve">
+    <value>&quot;{0}&quot; does not work with this content.</value>
+  </data>
+  <data name="Actions_Gone" xml:space="preserve">
+    <value>The action is no longer available – the plugin was stopped or changed.</value>
+  </data>
+  <data name="Privacy_WindowName" xml:space="preserve">
+    <value>Name of the windows</value>
+  </data>
+  <data name="Privacy_WindowName_Hint" xml:space="preserve">
+    <value>How the windows of ue Bar are called in other programs (e.g. the window list of OBS), at most {0} characters. Only the window titles – the program itself stays &quot;ue Bar&quot; (process, file, tray). Empty = &quot;ue Bar&quot;.</value>
   </data>
 </root>

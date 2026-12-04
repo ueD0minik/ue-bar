@@ -145,6 +145,11 @@ public partial class App : Application
             Loc.Apply(general.Current.Language);
             _log.Info(null, $"UI language: {Loc.Culture.Name} (setting: {UeBar.Core.Localization.UiLanguages.Normalize(general.Current.Language)})");
 
+            // P3-1-Fix 1: the name of the windows for other programs (titles only), before the first window.
+            WindowNames.Register();
+            WindowNames.Set(general.Current.WindowName);
+            general.Changed += (_, _) => WindowNames.Set(general.Current.WindowName);
+
             // P2-7: "hide from screen captures" before the first window (also the plugin trust dialog).
             _privacy = new CaptureProtection(Dispatcher, general, _log);
             _privacy.Start();
@@ -300,6 +305,7 @@ public partial class App : Application
             void Notice(string text) => Dispatcher.BeginInvoke(() => extras.FeedbackToast?.Show(text, null, TimeSpan.FromSeconds(2.5), [], _ => { }));
             _answers.Notice = Notice;
             selection.Notice = Notice;
+            _pins.Notice = Notice;
             window.EscapePressed += (_, _) => extras.OnEscape();
             window.Panel.AssistInputRequested += (_, _) => extras.BeginInput();
             extras.QuickSearchOpened += (_, _) => window.Panel.FocusQuickSearch();
@@ -313,6 +319,7 @@ public partial class App : Application
             var layout = _layout;
             _tray = new TrayIcon(_registry, _bar, Dispatcher);
             _tray.Privacy = privacy;
+            WindowNames.Changed += (_, _) => _tray?.NameChanged();
             var tray = _tray;
             _tray.ExitRequested += async (_, _) => await ExitAsync("tray");
             _tray.ExportLayout = _layout.Export;

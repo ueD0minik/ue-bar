@@ -1,0 +1,6 @@
+<Project>
+  <!-- P3-1-Fix 1: every test project gets the shared test isolation (own data folder, own instance lock). -->
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)tests\Shared\TestIsolation.cs" Link="Shared\TestIsolation.cs" />
+  </ItemGroup>
+</Project>

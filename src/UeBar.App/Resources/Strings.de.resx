@@ -410,7 +410,7 @@ Das Basis-Layout wird dadurch ersetzt (das bisherige wird vorher gesichert). Ger
     <value>Mehr</value>
   </data>
   <data name="Settings_WindowTitle" xml:space="preserve">
-    <value>ue Bar – Einstellungen</value>
+    <value>Einstellungen</value>
   </data>
   <data name="Settings_Title" xml:space="preserve">
     <value>Einstellungen</value>
@@ -1346,10 +1346,10 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
     <value>Vor Bildschirmaufnahmen verbergen</value>
   </data>
   <data name="Privacy_Switch_Hint" xml:space="preserve">
-    <value>Alle Fenster der ue Bar – Bar, Pins, Win+V-Auswahl, Schnellsuche, Einstellungen, Menüs und Popups – fehlen, wenn der Bildschirm geteilt oder aufgenommen wird (Teams, Discord, OBS, Snipping Tool, Unterricht). Schnell umschalten: Tray-Menü oder der Schnellbefehl privat.</value>
+    <value>Alle Fenster der ue Bar – Bar, Pins, Win+V-Auswahl, Schnellsuche, Einstellungen, Menüs und Popups – fehlen, wenn der Bildschirm geteilt oder aufgenommen wird (Teams, Discord, OBS, Snipping Tool, Unterricht), und stehen nicht in den Fensterlisten anderer Programme (Fenster-Aufnahme in OBS, Teams, Discord, Alt+Tab, Taskansicht). Schnell umschalten: Tray-Menü oder der Schnellbefehl privat.</value>
   </data>
   <data name="Privacy_Switch_Limits" xml:space="preserve">
-    <value>Kein Schutz vor Schadsoftware, die unter deinem eigenen Konto läuft. Solange es an ist, kannst auch du die ue Bar nicht aufnehmen (für Bilder davon ausschalten), und Remotedesktop oder Remotehilfe sehen sie nicht. Windows-Dialoge wie „Speichern unter“ bleiben sichtbar. Der eigene Screenshot (Win+Alt+S) funktioniert weiter.</value>
+    <value>Kein Schutz vor Schadsoftware, die unter deinem eigenen Konto läuft. Solange es an ist, kannst auch du die ue Bar nicht aufnehmen (für Bilder davon ausschalten), und Remotedesktop oder Remotehilfe sehen sie nicht. Windows-Dialoge wie „Speichern unter“ bleiben sichtbar. Ein Programm, das Windows direkt nach allen Fenstern fragt, findet die Fenster weiterhin – nur Bild und Fensterlisten sind verborgen. Der eigene Screenshot (Win+Alt+S) funktioniert weiter.</value>
   </data>
   <data name="Privacy_Black_Hint" xml:space="preserve">
     <value>Diese Windows-Version kann die Fenster auf Aufnahmen nur als schwarze Fläche zeigen (ganz verbergen geht ab Windows 10 Version 2004).</value>
@@ -1497,5 +1497,26 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   </data>
   <data name="Response_Quote" xml:space="preserve">
     <value>„{0}“</value>
+  </data>
+  <data name="Pin_MoreActions" xml:space="preserve">
+    <value>Weitere Aktionen …</value>
+  </data>
+  <data name="Pin_ActionNoContent" xml:space="preserve">
+    <value>Dieser Pin hat keinen Inhalt für die Aktion.</value>
+  </data>
+  <data name="Pin_ActionFailed" xml:space="preserve">
+    <value>„{0}“ konnte nicht starten – läuft das Plugin?</value>
+  </data>
+  <data name="Actions_WrongContent" xml:space="preserve">
+    <value>„{0}“ geht mit diesem Inhalt nicht.</value>
+  </data>
+  <data name="Actions_Gone" xml:space="preserve">
+    <value>Die Aktion ist nicht mehr da – das Plugin wurde beendet oder geändert.</value>
+  </data>
+  <data name="Privacy_WindowName" xml:space="preserve">
+    <value>Anzeigename der Fenster</value>
+  </data>
+  <data name="Privacy_WindowName_Hint" xml:space="preserve">
+    <value>Wie die Fenster der ue Bar in anderen Programmen heißen (z. B. in der Fensterliste von OBS), höchstens {0} Zeichen. Nur die Fenstertitel – das Programm selbst bleibt „ue Bar“ (Prozess, Datei, Tray). Leer = „ue Bar“.</value>
   </data>
 </root>

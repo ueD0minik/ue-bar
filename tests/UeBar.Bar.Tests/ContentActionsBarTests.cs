@@ -275,3 +275,26 @@ internal sealed class SingleThread : SynchronizationContext
 
     public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
 }
+
+/// <summary>P3-1-Fix 1: the own name of the windows – only titles, bounded, "ue Bar" stays visible in the tray.</summary>
+public sealed class WindowTitleTests
+{
+    [Theory]
+    [InlineData(null, "ue Bar")]
+    [InlineData("", "ue Bar")]
+    [InlineData("   ", "ue Bar")]
+    [InlineData("  Space   Shuttle ", "Space Shuttle")]
+    [InlineData("Tab\there", "Tabhere")]
+    public void Name_is_cleaned_and_empty_means_ue_bar(string? custom, string expected) =>
+        Assert.Equal(expected, WindowTitles.Normalize(custom));
+
+    [Fact]
+    public void Long_names_are_cut_titles_get_their_part_and_the_tray_always_says_ue_bar()
+    {
+        Assert.Equal(WindowTitles.MaxLength, WindowTitles.Normalize(new string('a', 100)).Length);
+        Assert.Equal("Space Shuttle – Pin", WindowTitles.Compose("Space Shuttle", "Pin"));
+        Assert.Equal("Space Shuttle", WindowTitles.Compose("Space Shuttle", null));
+        Assert.Equal("ue Bar", WindowTitles.Tray("ue Bar"));
+        Assert.Equal("Space Shuttle (ue Bar)", WindowTitles.Tray("Space Shuttle"));
+    }
+}

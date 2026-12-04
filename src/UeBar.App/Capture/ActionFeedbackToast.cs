@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using UeBar.App.Infrastructure;
 using UeBar.App.Interop;
 using UeBar.Bar;
 
@@ -93,7 +94,7 @@ internal sealed class ActionFeedbackToast
             ShowActivated = false,
             Focusable = false,
             SizeToContent = SizeToContent.WidthAndHeight,
-            Title = "ue Bar",
+            Title = WindowNames.Name,
             FontFamily = (FontFamily)Application.Current.FindResource("BarFont"),
             Foreground = (Brush)Application.Current.FindResource("TextBrush"),
             WindowStartupLocation = WindowStartupLocation.Manual,

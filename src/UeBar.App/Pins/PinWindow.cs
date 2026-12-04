@@ -9,6 +9,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using UeBar.App.Infrastructure;
 using UeBar.App.Interop;
 using UeBar.App.Localization;
 using UeBar.Bar;
@@ -61,7 +62,7 @@ internal sealed class PinWindow : Window
         ShowActivated = false;
         Focusable = false;
         UseLayoutRounding = true;
-        Title = "ue Bar – Pin";
+        WindowNames.Apply(this, "Pin");
         WindowStartupLocation = WindowStartupLocation.Manual;
         FontFamily = (FontFamily)Application.Current.FindResource("BarFont");
         Foreground = (Brush)Application.Current.FindResource("TextBrush");

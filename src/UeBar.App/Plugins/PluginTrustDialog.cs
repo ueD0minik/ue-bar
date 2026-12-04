@@ -43,7 +43,7 @@ internal sealed class PluginTrustDialog : Window
 
     private PluginTrustDialog(PluginTrustRequest request)
     {
-        Title = Loc.Get("Trust_Title");
+        UeBar.App.Infrastructure.WindowNames.Apply(this, Loc.Get("Trust_Title"));
         Width = 560;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;

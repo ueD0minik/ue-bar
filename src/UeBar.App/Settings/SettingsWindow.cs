@@ -109,7 +109,7 @@ internal sealed partial class SettingsWindow : Window
     private SettingsWindow(SettingsHost host)
     {
         _host = host;
-        Title = Loc.Get("Settings_WindowTitle");
+        WindowNames.Apply(this, Loc.Get("Settings_WindowTitle"));
         Width = 900;
         Height = 680;
         MinWidth = 720;
@@ -196,7 +196,7 @@ internal sealed partial class SettingsWindow : Window
     /// <summary>Language switched (R1): rebuild title, sidebar and the current page in the new language.</summary>
     private void OnLanguageChanged(object? sender, System.Globalization.CultureInfo culture) => Dispatcher.BeginInvoke(() =>
     {
-        Title = Loc.Get("Settings_WindowTitle");
+        WindowNames.Apply(this, Loc.Get("Settings_WindowTitle"));
         BuildSidebar();
         ShowPage(_currentPage);
     });
@@ -404,7 +404,10 @@ internal sealed partial class SettingsWindow : Window
         var capture = SwitchRow(Loc.Get("Privacy_Switch"), description, privacy.IsHidden, v => privacy.Set(v, "settings"));
         capture.IsEnabled = privacy.IsAvailable;
         _privacySwitch = capture as CheckBox;
-        page.Children.Add(Card(capture, Hint(Loc.Get("Privacy_Switch_Limits"))));
+        // P3-1-Fix 1: the name of the windows in other programs (titles only – the program stays "ue Bar").
+        var windowName = Row(Loc.Get("Privacy_WindowName"), Loc.F("Privacy_WindowName_Hint", WindowTitles.MaxLength),
+            TextField(g.WindowName, WindowTitles.Default, text => UpdateGeneral(s => s.WindowName = string.IsNullOrWhiteSpace(text) || WindowTitles.Normalize(text) == WindowTitles.Default ? null : WindowTitles.Normalize(text)), width: 220));
+        page.Children.Add(Card(capture, Hint(Loc.Get("Privacy_Switch_Limits")), windowName));
 
         // P3-1: content actions of the plugins for the marked text of any window.
         if (_host.Selection is { } selection)

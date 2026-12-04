@@ -37,7 +37,7 @@ public sealed class DesktopTests
         var answer = Wpf.Run(() =>
         {
             var dialog = new UeDialog("Test?", "ue Bar", DialogKind.Question, DialogButtons.YesNo, safeDefault, null, null);
-            dialog.Loaded += (_, _) => dialog.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            dialog.ContentRendered += (_, _) => dialog.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (key == Key.Tab)
                 {
@@ -89,22 +89,21 @@ public sealed class DesktopTests
         var (before, after, marked) = Wpf.Run(() =>
         {
             var io = new SelectionAction.WindowsSelectionIo();
-            var users = io.Snapshot(); // the real content of whoever runs the tests
+            var users = TestClipboard.Save(); // the real content of whoever runs the tests
             try
             {
-                SetPrivate("ue Bar Testtext alt");
+                TestClipboard.SetPrivate("ue Bar Testtext alt");
                 var saved = io.Snapshot();
-                SetPrivate("ue Bar Testtext markiert");
+                TestClipboard.SetPrivate("ue Bar Testtext markiert");
                 var copied = io.ReadText();
                 Assert.True(io.Restore(saved));
-                var back = Clipboard.GetText();
-                var history = Clipboard.GetData(ClipboardPrivacy.HistoryFormat) is MemoryStream stream ? BitConverter.ToInt32(stream.ToArray()) : -1;
-                Assert.Equal(0, history);
+                var back = TestClipboard.Text();
+                Assert.Equal(0, TestClipboard.HistoryMark());
                 return ("ue Bar Testtext alt", back, copied);
             }
             finally
             {
-                io.Restore(users);
+                TestClipboard.Restore(users);
             }
         });
 
@@ -112,88 +111,15 @@ public sealed class DesktopTests
         Assert.Equal("ue Bar Testtext markiert", marked);
     }
 
-    /// <summary>A test text that neither the Windows history nor clipboard tools take (test rule since 28.11.2026).</summary>
-    private static void SetPrivate(string text)
-    {
-        var data = new DataObject();
-        data.SetData(DataFormats.UnicodeText, text);
-        data.SetData(ClipboardPrivacy.HistoryFormat, new MemoryStream(BitConverter.GetBytes(0)), autoConvert: false);
-        data.SetData(ClipboardPrivacy.ExcludeFormat, new MemoryStream(BitConverter.GetBytes(0)), autoConvert: false);
-        Clipboard.SetDataObject(data, copy: true);
-    }
-
     private static void Press(Window window, Key key)
     {
+        // P3-1-Fix 1: only once the window is on the screen – without a presentation source WPF throws (inputSource).
         var target = Keyboard.FocusedElement as IInputElement ?? window;
-        var source = PresentationSource.FromVisual(window)!;
+        var source = PresentationSource.FromVisual(window) ?? throw new InvalidOperationException("The dialog is not shown yet");
         target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
     }
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowDisplayAffinity(IntPtr hwnd, out uint affinity);
-}
-
-/// <summary>Runs code on an STA thread with the app's resources loaded (one Application per test process).</summary>
-internal static class Wpf
-{
-    private static readonly Lock Gate = new();
-    private static Thread? _thread;
-    private static Dispatcher? _dispatcher;
-    private static Application? _app;
-
-    public static T Run<T>(Func<T> work)
-    {
-        lock (Gate)
-        {
-            if (_dispatcher is null)
-            {
-                using var ready = new ManualResetEventSlim();
-                _thread = new Thread(() =>
-                {
-                    // A plain Application with the app's resources – the real App would start everything in OnStartup.
-                    var app = new Application();
-                    foreach (var dictionary in new[] { "Themes/BarTheme.xaml", "Bar/Views/ElementViews.xaml" })
-                    {
-                        app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"pack://application:,,,/ueBar;component/{dictionary}") });
-                    }
-
-                    app.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing a test window must not end the app
-                    _app = app;
-                    _dispatcher = Dispatcher.CurrentDispatcher;
-                    ready.Set();
-                    Dispatcher.Run();
-                })
-                { IsBackground = true, Name = "WPF test" };
-                _thread.SetApartmentState(ApartmentState.STA);
-                _thread.Start();
-                ready.Wait();
-            }
-        }
-
-        Exception? error = null;
-        T result = default!;
-        _dispatcher!.Invoke(() =>
-        {
-            try
-            {
-                if (Application.Current is null)
-                {
-                    throw new InvalidOperationException($"No Application (created {_app is not null}, dispatcher shut down {_dispatcher!.HasShutdownStarted})");
-                }
-
-                result = work();
-            }
-            catch (Exception ex)
-            {
-                error = ex;
-            }
-        });
-        if (error is not null)
-        {
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
-        }
-
-        return result;
-    }
 }

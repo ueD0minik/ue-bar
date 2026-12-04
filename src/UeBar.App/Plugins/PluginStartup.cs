@@ -48,7 +48,7 @@ internal static class PluginStartup
             portable = PortablePluginFolder(Environment.ProcessPath);
             try
             {
-                var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ueBar", "builtin-plugins");
+                var root = Path.Combine(UeBar.Core.AppPaths.LocalRoot, "builtin-plugins");
                 return BundledPluginArchive.Unpack(() => assembly.GetManifestResourceStream(EmbeddedPlugins)!, root, AppInfo.Version, log);
             }
             catch (Exception ex)

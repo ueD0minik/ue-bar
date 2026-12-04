@@ -139,9 +139,16 @@ internal sealed class TrayIcon : IDisposable
 
     private void OnPrivacyChanged(object? sender, EventArgs e) => _dispatcher.BeginInvoke(UpdateTooltip);
 
+    /// <summary>The window name changed (P3-1-Fix 1).</summary>
+    public void NameChanged() => _dispatcher.BeginInvoke(UpdateTooltip);
+
     /// <summary>The tooltip says it while the windows are hidden from captures (the tray icon itself belongs to Windows).</summary>
-    private void UpdateTooltip() =>
-        _notifyIcon.Text = Privacy?.IsHidden == true ? Truncate($"ue Bar · {Loc.Get("Privacy_TrayTip")}", 127) : "ue Bar";
+    private void UpdateTooltip()
+    {
+        // P3-1-Fix 1: with an own window name "Name (ue Bar)" – the program is always named.
+        var name = UeBar.Bar.WindowTitles.Tray(UeBar.App.Infrastructure.WindowNames.Name);
+        _notifyIcon.Text = Privacy?.IsHidden == true ? Truncate($"{name} · {Loc.Get("Privacy_TrayTip")}", 127) : Truncate(name, 127);
+    }
 
     private void BuildMenu()
     {

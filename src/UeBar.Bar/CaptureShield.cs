@@ -23,6 +23,12 @@ public static class CaptureShieldSupport
     public const uint AffinityMonitor = 0x01;
     public const uint AffinityExcludeFromCapture = 0x11;
 
+    /// <summary><c>WS_EX_TOOLWINDOW</c> – not in Alt+Tab, the taskbar and the window lists of other programs.</summary>
+    public const long ToolWindow = 0x80;
+
+    /// <summary><c>WS_EX_APPWINDOW</c> – forces a taskbar button.</summary>
+    public const long AppWindow = 0x40000;
+
     /// <summary>Windows 10 version 2004 (build 19041) brought <c>WDA_EXCLUDEFROMCAPTURE</c>.</summary>
     public const int ExcludeFromCaptureBuild = 19041;
 
@@ -63,6 +69,15 @@ public interface IShieldWindows
 
     /// <summary>The Win32 error of the last refused <see cref="SetAffinity"/>.</summary>
     int LastError { get; }
+
+    /// <summary>P3-1-Fix 1: the extended window style (<c>GWL_EXSTYLE</c>).</summary>
+    long GetExStyle(IntPtr window);
+
+    /// <summary>
+    /// Sets the extended style; a visible window is taken out of the taskbar (<paramref name="inTaskbar"/> false) or put
+    /// back (true) right away – without hiding it, moving it or changing the focus.
+    /// </summary>
+    bool SetExStyle(IntPtr window, long exStyle, bool inTaskbar);
 }
 
 /// <summary>Result of switching: what was used and how many windows took it.</summary>
@@ -79,6 +94,7 @@ public sealed class CaptureShield
 {
     private readonly IShieldWindows _windows;
     private readonly HashSet<IntPtr> _exempt = [];
+    private readonly Dictionary<IntPtr, long> _changedStyles = [];
 
     public CaptureShield(IShieldWindows windows, CaptureShieldMode best)
     {
@@ -117,11 +133,15 @@ public sealed class CaptureShield
     }
 
     /// <summary>The exempt window is gone (handles are reused by Windows).</summary>
-    public void Release(IntPtr window) => _exempt.Remove(window);
+    public void Release(IntPtr window)
+    {
+        _exempt.Remove(window);
+        _changedStyles.Remove(window);
+    }
 
     /// <summary>
     /// Switch on or off – applies at once to every open window. On: the visible ones (hidden ones get it when they
-    /// appear). Off: every window that still has an affinity, visible or not.
+    /// appear). Off: every window that still has an affinity or a changed style, visible or not.
     /// </summary>
     public ShieldSwitchResult SetEnabled(bool enabled)
     {
@@ -140,8 +160,16 @@ public sealed class CaptureShield
                 continue;
             }
 
-            if (!enabled && _windows.GetAffinity(window) == CaptureShieldSupport.AffinityNone)
+            var hasAffinity = _windows.GetAffinity(window) != CaptureShieldSupport.AffinityNone;
+            if (!enabled && !hasAffinity && !_changedStyles.ContainsKey(window))
             {
+                continue;
+            }
+
+            ApplyListStyle(window);
+            if (!enabled && !hasAffinity)
+            {
+                done++;
                 continue;
             }
 
@@ -156,6 +184,11 @@ public sealed class CaptureShield
             }
         }
 
+        if (!enabled)
+        {
+            _changedStyles.Clear(); // windows that are gone meanwhile
+        }
+
         return new ShieldSwitchResult(Enabled, enabled ? Best : CaptureShieldMode.None, done, failed, error);
     }
 
@@ -167,7 +200,40 @@ public sealed class CaptureShield
             return false;
         }
 
-        return _windows.GetAffinity(window) != ExpectedAffinity && Apply(window);
+        var changed = ApplyListStyle(window);
+        return (_windows.GetAffinity(window) != ExpectedAffinity && Apply(window)) || changed;
+    }
+
+    /// <summary>
+    /// P3-1-Fix 1: while on, a window is a tool window – not in the window lists of other programs (window capture in OBS,
+    /// Teams, Discord), not in Alt+Tab, the task view or the taskbar. Off: the style it had before comes back.
+    /// </summary>
+    public static long ListStyle(long exStyle, bool hidden) =>
+        hidden ? (exStyle | CaptureShieldSupport.ToolWindow) & ~CaptureShieldSupport.AppWindow : exStyle;
+
+    private bool ApplyListStyle(IntPtr window)
+    {
+        const long listBits = CaptureShieldSupport.ToolWindow | CaptureShieldSupport.AppWindow;
+        var current = _windows.GetExStyle(window);
+        if (Enabled)
+        {
+            var wanted = ListStyle(current, hidden: true);
+            if (wanted == current)
+            {
+                return false;
+            }
+
+            _changedStyles.TryAdd(window, current);
+            return _windows.SetExStyle(window, wanted, inTaskbar: false);
+        }
+
+        if (!_changedStyles.Remove(window, out var original))
+        {
+            return false;
+        }
+
+        var restored = (current & ~listBits) | (original & listBits);
+        return restored != current && _windows.SetExStyle(window, restored, inTaskbar: (restored & CaptureShieldSupport.ToolWindow) == 0);
     }
 
     private bool Apply(IntPtr window)

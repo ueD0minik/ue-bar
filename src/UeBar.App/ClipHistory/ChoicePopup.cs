@@ -257,7 +257,7 @@ internal sealed class ChoicePopupHost(Dispatcher dispatcher, IUeLogger log) : IH
                 Topmost = true,
                 ShowInTaskbar = false,
                 SizeToContent = SizeToContent.WidthAndHeight,
-                Title = _request.Title ?? "ue Bar",
+                Title = UeBar.Bar.WindowTitles.Compose(UeBar.App.Infrastructure.WindowNames.Name, _request.Title),
                 FontFamily = (FontFamily)Application.Current.FindResource("BarFont"),
                 Foreground = (Brush)Application.Current.FindResource("TextBrush"),
                 WindowStartupLocation = WindowStartupLocation.Manual,

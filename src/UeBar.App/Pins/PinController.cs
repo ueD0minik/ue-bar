@@ -8,11 +8,13 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using UeBar.App.Bar;
+using UeBar.App.Bar.Converters;
 using UeBar.App.Infrastructure;
 using UeBar.App.Interop;
 using UeBar.App.Localization;
 using UeBar.Bar;
 using UeBar.Core.Logging;
+using UeBar.Core.Modules;
 using UeBar.Core.Pins;
 using UeBar.Core.Settings;
 using UeBar.Sdk;
@@ -48,7 +50,7 @@ internal sealed class PinController : IDisposable
     private bool _disposed;
 
     /// <summary>Content actions of the plugins for the pin menu (P3-1); null = no "Actions" entry.</summary>
-    public UeBar.Core.Modules.ContentActionService? ContentActions { get; set; }
+    public ContentActionService? ContentActions { get; set; }
 
     public PinController(PinManager pins, SettingsService settings, GlobalHotkeys hotkeys, ClipboardAccess clipboard, Dispatcher dispatcher, IUeLogger log)
     {
@@ -704,44 +706,107 @@ internal sealed class PinController : IDisposable
     }
 
     /// <summary>
-    /// P3-1: "Actions" – a submenu with the content actions of the plugins for this pin (text or image). Content goes to a
-    /// plugin only when the user clicks one of them.
+    /// P3-1 (fixed in P3-1-Fix 1): the content actions of the plugins for this pin, right in the menu – a text pin gets
+    /// the text actions, an image pin the image actions; with more than <see cref="MaxMenuActions"/> the rest is behind
+    /// "More actions …" (the core's list). Content goes to a plugin only when the user clicks one. Before the fix this
+    /// was a submenu: the menu's template has no place for submenus, so it never opened, and its symbol was the text
+    /// "E8BD" instead of the glyph.
     /// </summary>
     private void ActionsItem(ContextMenu menu, PinWindow window)
     {
-        var pin = window.Pin;
-        var kind = pin.Kind == PinKind.Text ? ContentKinds.Text : ContentKinds.Image;
-        if (ContentActions is not { } service || service.GetActions(kind) is not { Count: > 0 } actions)
+        if (ContentActions is not { } service)
         {
             return;
         }
 
-        var parent = new MenuItem { Header = Loc.Get("Pin_Actions"), Tag = "E8BD", Style = (Style)Application.Current.FindResource("DarkMenuItem") };
-        foreach (var action in actions)
+        var items = ActionItems(service, window.Pin, () => PinWindow.Png(window.ImageSource), _log, Notice);
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        menu.Items.Add(new Separator { Style = (Style)Application.Current.FindResource("DarkMenuSeparator") });
+        foreach (var item in items)
+        {
+            menu.Items.Add(item);
+        }
+    }
+
+    /// <summary>At most this many actions directly in the pin menu.</summary>
+    internal const int MaxMenuActions = 6;
+
+    /// <summary>The menu entries for the actions (built and clickable without a window – tests use it).</summary>
+    internal static IReadOnlyList<MenuItem> ActionItems(ContentActionService service, PinRecord pin, Func<byte[]?> png, IUeLogger log, Action<string>? notice)
+    {
+        var actions = service.GetActions(KindOf(pin));
+        var items = new List<MenuItem>();
+        var shown = actions.Count > MaxMenuActions ? actions.Take(MaxMenuActions - 1).ToList() : actions;
+        foreach (var action in shown)
         {
             var item = new MenuItem
             {
                 Header = action.Action.Label,
-                Tag = action.Action.Icon is { Length: > 2 } icon && int.TryParse(icon[2..], System.Globalization.NumberStyles.HexNumber, null, out var code) ? char.ConvertFromUtf32(code) : "E8BD",
+                Tag = IconGlyphs.Get(action.Action.Icon ?? "U+E8BD"),
                 ToolTip = action.ModuleName,
                 Style = (Style)Application.Current.FindResource("DarkMenuItem"),
             };
             var chosen = action;
-            item.Click += (_, _) =>
-            {
-                var content = pin.Kind == PinKind.Text
-                    ? new ContentItem { Text = pin.Text, SourceTitle = pin.Title }
-                    : new ContentItem { ImagePng = PinWindow.Png(window.ImageSource), SourceTitle = pin.Title };
-                if (!service.Run(null, chosen.ModuleId, chosen.Action.Id, content, new ContentActionStart { Origin = ContentOrigin.Pin }))
-                {
-                    _log.Info(null, "Pin action could not start");
-                }
-            };
-            parent.Items.Add(item);
+            item.Click += (_, _) => RunAction(service, pin, png, chosen, log, notice);
+            items.Add(item);
         }
 
-        menu.Items.Add(parent);
+        if (actions.Count > shown.Count)
+        {
+            var more = new MenuItem
+            {
+                Header = Loc.Get("Pin_MoreActions"),
+                Tag = IconGlyphs.Get("U+E712"),
+                Style = (Style)Application.Current.FindResource("DarkMenuItem"),
+            };
+            more.Click += async (_, _) =>
+            {
+                var content = ContentOf(pin, png);
+                if (content.IsEmpty || !await service.ChooseAsync(null, content, new ContentActionStart { Origin = ContentOrigin.Pin, Placement = ChoicePlacement.Mouse }, CancellationToken.None))
+                {
+                    log.Info(null, "Pin actions: none chosen");
+                }
+            };
+            items.Add(more);
+        }
+
+        return items;
     }
+
+    /// <summary>Starts one action with the pin's content; when it cannot start, the user sees why and the log says so.</summary>
+    internal static bool RunAction(ContentActionService service, PinRecord pin, Func<byte[]?> png, ContentActionEntry action, IUeLogger log, Action<string>? notice)
+    {
+        var content = ContentOf(pin, png);
+        if (content.IsEmpty)
+        {
+            log.Warn(null, $"Pin action {action.Action.Id}: the pin has no {KindOf(pin)} content");
+            notice?.Invoke(Loc.Get("Pin_ActionNoContent"));
+            return false;
+        }
+
+        if (!service.Run(null, action.ModuleId, action.Action.Id, content, new ContentActionStart { Origin = ContentOrigin.Pin }))
+        {
+            log.Warn(null, $"Pin action {action.ModuleId}/{action.Action.Id} could not start ({KindOf(pin)})");
+            notice?.Invoke(Loc.F("Pin_ActionFailed", action.Action.Label));
+            return false;
+        }
+
+        log.Info(null, $"Pin action {action.ModuleId}/{action.Action.Id} started ({KindOf(pin)})");
+        return true;
+    }
+
+    private static ContentKinds KindOf(PinRecord pin) => pin.Kind == PinKind.Text ? ContentKinds.Text : ContentKinds.Image;
+
+    private static ContentItem ContentOf(PinRecord pin, Func<byte[]?> png) => pin.Kind == PinKind.Text
+        ? new ContentItem { Text = pin.Text, SourceTitle = pin.Title }
+        : new ContentItem { ImagePng = png(), SourceTitle = pin.Title };
+
+    /// <summary>Short notices for the user (e.g. an action that could not start).</summary>
+    public Action<string>? Notice { get; set; }
 
     private async Task CopyAsync(PinWindow window)
     {

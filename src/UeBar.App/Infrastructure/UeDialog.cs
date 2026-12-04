@@ -27,7 +27,7 @@ internal sealed class UeDialog : Window
     internal UeDialog(string message, string? title, DialogKind kind, DialogButtons buttons, bool safeDefault, string? confirmText, string? declineText)
     {
         _buttons = buttons;
-        Title = title ?? "ue Bar";
+        WindowNames.Apply(this, title);
         Width = 460;
         MinHeight = 140;
         SizeToContent = SizeToContent.Height;

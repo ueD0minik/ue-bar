@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.8.0 – Pin actions fixed, out of the window lists, own window name, isolated tests
+
+Two small new functions and fixes; plugin interface unchanged (1.8).
+
+### Fixed
+- **Actions in the pin menu did nothing:** they were a submenu, but the menu's template has no place for submenus –
+  it never opened, so no click arrived and nothing was logged; its symbol was the text "E8BD" in the icon font
+  (boxes). The actions of the pin's kind (text or image) are now directly in the menu (more than six: "More
+  actions …" opens the list of all), with their symbols from the one central place (`IconGlyphs`).
+- **No more silent nothing:** an action that cannot start (plugin stopped, content of the wrong kind, an image pin
+  without picture) shows a notice and writes a line to the log.
+
+### New
+- **Out of the window lists:** while "Hide from screen captures" is on, every window of ue Bar is also a tool window
+  (`WS_EX_TOOLWINDOW`, no `WS_EX_APPWINDOW`) – not in the window picker of OBS, Teams or Discord, not in Alt+Tab, the
+  task view or the taskbar. Live for all open windows (a visible taskbar button is removed through the taskbar's own
+  interface – nothing is hidden, moved or activated), off brings the old style back. A program that asks Windows
+  directly for all windows still finds them; reaching into other programs to prevent that is not done.
+- **Own name of the windows** (Settings → General → Privacy, at most 40 characters, empty = "ue Bar"): every window
+  title follows at once ("Space Shuttle", "Space Shuttle – Pin", "Space Shuttle – Settings" …). Only titles – the
+  process, the file, the publisher, the icon, autostart and "Apps & features" stay "ue Bar"; the tray tooltip shows
+  "Space Shuttle (ue Bar)".
+
+### Tests
+- **Isolated from the real data:** every test project gets `tests/Shared/TestIsolation.cs` (Directory.Build.targets): its
+  own data folder and with it its own single-instance lock; `AppPaths` throws in a test run that would reach
+  %APPDATA%\ueBar or %LOCALAPPDATA%\ueBar. (A desktop test of 1.7.0 had created the real `App` – its start ran
+  against the real data, wrote to the real log and asked the running ue Bar.)
+- The real clipboard only through `TestClipboard` (marked, the old content goes back marked); a repository test
+  forbids direct use. The key test sends keys only once the window is on the screen.
+- New: pin menu (text and image actions, a click starts the action, problems are shown), every symbol exists in Segoe
+  MDL2 Assets (Windows 10/11), no symbol as hex text, window titles live, tool window on/off without moving, the
+  isolation itself. 934 tests.
+
+
 ## 1.7.0 – Content actions, own dialogs, plugins next to the portable exe
 
 New functions; **plugin interface 1.8** (SDK package 1.8.0) – an extension, every plugin for 1.x keeps working.

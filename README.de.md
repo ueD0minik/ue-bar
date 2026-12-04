@@ -53,9 +53,22 @@ was dahinter liegt. Du selbst siehst und bedienst alles wie gewohnt.
   einschalten, wenn OBS startet). Wirkt sofort auf alle offenen Fenster, ohne Neustart.
 - Solange es an ist, zeigt ein kleines durchgestrichenes Auge im Kopf des offenen Panels und der
   Tray-Tooltip den Zustand. Eingeklappt wird nichts zusätzlich angezeigt.
+- **Auch aus den Fensterlisten** (seit 1.8.0): Solange es an ist, sind die Fenster der ue Bar Tool-Fenster – sie
+  stehen nicht in der Fensterauswahl von OBS („Fensteraufnahme“), Teams oder Discord, nicht in Alt+Tab, der
+  Taskansicht oder der Taskleiste. Zusammen heißt das: In einem Stream sind sie weder sichtbar noch auswählbar.
+  Ausschalten holt alles sofort zurück, ohne ein Fenster zu verschieben.
 - **Was es nicht tut:** Es ist kein Schutz vor Schadsoftware, die unter deinem eigenen Konto läuft –
   so ein Programm kann weiterhin lesen, was die ue Bar zeigt. Es hält die Fenster nur aus
-  Bildschirmfreigaben und Aufnahmen heraus.
+  Bildschirmfreigaben und Aufnahmen heraus. Und die bloße **Existenz** eines Fensters lässt sich nicht verbergen: Ein
+  Programm, das Windows direkt nach allen Fenstern fragt, findet sie weiterhin. Das zu verhindern hieße, in fremde
+  Programme einzugreifen (Hooks, eingeschleuster Code) – eine Technik von Schadsoftware, unzuverlässig und von
+  Virenscannern gemeldet; die ue Bar macht das nicht.
+- **Anzeigename der Fenster** (Einstellungen → Allgemein → Datenschutz): Bei ausgeschaltetem Schutz führen andere
+  Programme die Fenster unter ihrem Titel – OBS z. B. als `[ueBar.exe]: ue Bar`. Du kannst ihnen einen eigenen Namen
+  geben, etwa „Space Shuttle“ (höchstens 40 Zeichen): Dann zeigt OBS `[ueBar.exe]: Space Shuttle`, ein Pin heißt
+  `Space Shuttle – Pin`. Nur die Titel ändern sich – das Programm bleibt „ue Bar“: Prozess und Datei `ueBar.exe`,
+  Herausgeber, Symbol, Task-Manager, Autostart, „Apps & Features“; der Tray-Tooltip zeigt „Space Shuttle (ue Bar)“.
+  Die ue Bar benennt keine Dateien um und gibt sich nie als anderes Programm aus.
 - **Folgen:** Solange es an ist, kannst auch du die ue Bar nicht fotografieren – für Bilder der Bar
   vorher ausschalten. Remotedesktop und Remotehilfe sehen die Bar ebenfalls nicht. Meldungen und
   Rückfragen der ue Bar sind eigene Fenster und werden ebenfalls verborgen. Sichtbar bleibt, was Windows gehört:
@@ -80,6 +93,10 @@ Plugins können Aktionen für Inhalte anbieten – zum Beispiel das
 Die Antwort erscheint in einem Fenster der ue Bar: kopieren, anpinnen, **einfügen** in das Fenster, aus dem der Text
 kam (z. B. den korrigierten Text direkt zurück in Word), nachfragen. Ein Plugin bekommt Inhalte nur, wenn du eine
 seiner Aktionen startest; das Gespräch ist weg, sobald du das Fenster schließt.
+
+Gut zu wissen: Was `Win + Alt + C` in der anderen App kurz kopiert, kann im **eingebauten Win+V-Verlauf von Windows**
+landen (falls der eingeschaltet ist) – die Kopie macht die andere App, die ue Bar kann sie nicht markieren. Der
+zurückgelegte alte Inhalt zählt dort nicht doppelt, und der Zwischenablage-Verlauf der ue Bar ignoriert den Moment.
 
 ## Pins
 

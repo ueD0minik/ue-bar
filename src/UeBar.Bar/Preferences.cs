@@ -37,6 +37,9 @@ public sealed class GeneralSettings
     /// <summary>UI language (R1): "system" (default; German if Windows is German, otherwise English), "de" or "en".</summary>
     public string? Language { get; set; }
 
+    /// <summary>P3-1-Fix 1: name of the windows for other programs (titles only); empty = "ue Bar" (<see cref="WindowTitles"/>).</summary>
+    public string? WindowName { get; set; }
+
     /// <summary>
     /// P2-7: every window of the app (bar, pins, popups, dialogs …) is left out of screen captures. Default on since 1.7.0
     /// (P3-1; existing installations are switched on once by <see cref="SettingsMigration"/>).

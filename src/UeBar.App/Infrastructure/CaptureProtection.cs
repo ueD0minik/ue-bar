@@ -343,7 +343,87 @@ internal sealed class Win32ShieldWindows : IShieldWindows
         return false;
     }
 
-    private static bool IsOwn(IntPtr window) => GetWindowThreadProcessId(window, out var process) != 0 && process == OwnProcess;
+    public long GetExStyle(IntPtr window) => GetWindowLongPtr(window, GwlExStyle).ToInt64();
+
+    public bool SetExStyle(IntPtr window, long exStyle, bool inTaskbar)
+    {
+        Marshal.SetLastPInvokeError(0);
+        SetWindowLongPtr(window, GwlExStyle, new IntPtr(exStyle));
+        if (Marshal.GetLastWin32Error() is var error and not 0 && GetExStyle(window) != exStyle)
+        {
+            LastError = error;
+            return false;
+        }
+
+        // The frame and the lists notice the new style; no move, no size, no z-order, no activation.
+        SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged | SwpNoOwnerZOrder);
+        if (IsWindowVisible(window))
+        {
+            // A visible window keeps its taskbar button until the taskbar is told – without hiding the window.
+            try
+            {
+                var taskbar = (ITaskbarList)new TaskbarListClass();
+                taskbar.HrInit();
+                if (!inTaskbar)
+                {
+                    taskbar.DeleteTab(window);
+                }
+                else if (GetWindow(window, GwOwner) == IntPtr.Zero || (exStyle & CaptureShieldSupport.AppWindow) != 0)
+                {
+                    taskbar.AddTab(window);
+                }
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException)
+            {
+                // no taskbar (e.g. a session without Explorer) – the style alone still keeps it out of the lists
+            }
+        }
+
+        return true;
+    }
+
+    private const int GwlExStyle = -20;
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+    private const uint SwpFrameChanged = 0x0020;
+    private const uint SwpNoOwnerZOrder = 0x0200;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    private static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    [ComImport]
+    [Guid("56FDF342-FD6D-11d0-958A-006097C9A090")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ITaskbarList
+    {
+        void HrInit();
+
+        void AddTab(IntPtr window);
+
+        void DeleteTab(IntPtr window);
+
+        void ActivateTab(IntPtr window);
+
+        void SetActiveAlt(IntPtr window);
+    }
+
+    [ComImport]
+    [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    private class TaskbarListClass
+    {
+    }
+
+    private static bool IsOwn(IntPtr window)
+ => GetWindowThreadProcessId(window, out var process) != 0 && process == OwnProcess;
 
     private static string ClassOf(IntPtr window)
     {

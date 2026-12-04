@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using UeBar.App.Infrastructure;
 using UeBar.App.Interop;
 using UeBar.App.Localization;
 using UeBar.Bar;
@@ -46,7 +47,7 @@ internal sealed class AreaOverlay : Window
         Background = Brushes.Black;
         Cursor = Cursors.Cross;
         UseLayoutRounding = true;
-        Title = "ue Bar";
+        WindowNames.Apply(this, null);
         WindowStartupLocation = WindowStartupLocation.Manual;
         var scale = monitor.Scale <= 0 ? 1 : monitor.Scale;
         Left = monitor.Bounds.X / scale;

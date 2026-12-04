@@ -50,7 +50,8 @@ internal sealed class ResponseWindow : Window
     {
         _session = session;
         _ui = ui;
-        Title = $"{session.Action.Action.Label} · {session.Action.ModuleName}";
+        var heading = $"{session.Action.Action.Label} · {session.Action.ModuleName}";
+        UeBar.App.Infrastructure.WindowNames.Apply(this, heading);
         Width = 600;
         Height = 520;
         MinWidth = 380;
@@ -89,7 +90,7 @@ internal sealed class ResponseWindow : Window
         header.Children.Add(new TextBlock
         {
             Style = StyleOf("IconText"),
-            Text = Glyph(session.Action.Action.Icon) ?? "",
+            Text = UeBar.App.Bar.Converters.IconGlyphs.Get(session.Action.Action.Icon ?? "U+E8BD"),
             FontSize = 16,
             Margin = new Thickness(0, 0, 10, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -97,7 +98,7 @@ internal sealed class ResponseWindow : Window
         });
         var title = new TextBlock
         {
-            Text = Title,
+            Text = heading,
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
@@ -560,11 +561,6 @@ internal sealed class ResponseWindow : Window
         FontStyle = FontStyles.Italic,
         Margin = new Thickness(0, 6, 0, 2),
     };
-
-    private static string? Glyph(string? icon) =>
-        icon is { Length: > 2 } && icon.StartsWith("U+", StringComparison.OrdinalIgnoreCase) && int.TryParse(icon[2..], System.Globalization.NumberStyles.HexNumber, null, out var code)
-            ? char.ConvertFromUtf32(code)
-            : null;
 
     private static Button IconButton(string glyph, string tip, Action click)
     {
