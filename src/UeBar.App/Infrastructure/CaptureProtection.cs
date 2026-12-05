@@ -70,7 +70,8 @@ internal sealed class CaptureProtection : ICaptureHiding, IDisposable
 
     public bool IsAvailable => _shield.IsAvailable;
 
-    public bool IsHidden => _shield.Enabled;
+    /// <summary>The wanted state (P3-1-Fix 2: a switch back to "shown" may still be settling – see <see cref="CaptureSwitchTiming"/>).</summary>
+    public bool IsHidden => _wanted;
 
     public CaptureShieldMode Mode => _shield.Best;
 
@@ -122,14 +123,59 @@ internal sealed class CaptureProtection : ICaptureHiding, IDisposable
             return false;
         }
 
-        if (hidden == _shield.Enabled)
+        if (hidden == _wanted)
         {
             return hidden;
         }
 
+        _wanted = hidden;
+        _wantedBy = source;
         if (save && _general.Current.HideFromCapture != hidden)
         {
             _general.Update(g => g.HideFromCapture = hidden);
+        }
+
+        // P3-1-Fix 2: hiding at once; showing again right after another switch waits until the switching has calmed down.
+        var delay = CaptureSwitchTiming.Delay(hidden, _sinceApplied.Elapsed);
+        if (delay is { } wait)
+        {
+            _settle ??= new DispatcherTimer(DispatcherPriority.Normal, _dispatcher);
+            _settle.Stop();
+            _settle.Interval = wait;
+            _settle.Tick -= OnSettle;
+            _settle.Tick += OnSettle;
+            _settle.Start();
+        }
+        else
+        {
+            Apply();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return _wanted;
+    }
+
+    /// <summary>Applies a switch that is still waiting (tests, exit).</summary>
+    internal void Settle()
+    {
+        _settle?.Stop();
+        Apply();
+    }
+
+    private void OnSettle(object? sender, EventArgs e)
+    {
+        _settle?.Stop();
+        Apply();
+    }
+
+    /// <summary>Brings every window to the wanted state – once, however often it was switched meanwhile.</summary>
+    private void Apply()
+    {
+        _settle?.Stop();
+        var hidden = _wanted;
+        if (hidden == _shield.Enabled)
+        {
+            return;
         }
 
         if (hidden)
@@ -143,9 +189,10 @@ internal sealed class CaptureProtection : ICaptureHiding, IDisposable
             Unhook();
         }
 
+        _sinceApplied.Restart();
         var fallback = _shield.BlackFallbacks > 0 ? $", {_shield.BlackFallbacks} of them only black (WDA_MONITOR)" : "";
         var failed = result.Failed > 0 ? $", {result.Failed} refused by Windows (error {result.LastError})" : "";
-        var line = $"Hide from screen captures: {(hidden ? $"on ({ModeText(result.Mode)})" : "off")} by {source} – {result.Windows} windows{fallback}{failed}{(hidden && (_hook == IntPtr.Zero || _showHook == IntPtr.Zero) ? ", new windows NOT fully covered (hook failed)" : "")}";
+        var line = $"Hide from screen captures: {(hidden ? $"on ({ModeText(result.Mode)})" : "off")} by {_wantedBy} – {result.Windows} windows{fallback}{failed}{(hidden && (_hook == IntPtr.Zero || _showHook == IntPtr.Zero) ? ", new windows NOT fully covered (hook failed)" : "")}";
         if (result.Failed > 0 || (hidden && (_hook == IntPtr.Zero || _showHook == IntPtr.Zero)))
         {
             _log.Warn(null, line);
@@ -154,10 +201,12 @@ internal sealed class CaptureProtection : ICaptureHiding, IDisposable
         {
             _log.Info(null, line);
         }
-
-        Changed?.Invoke(this, EventArgs.Empty);
-        return _shield.Enabled;
     }
+
+    private readonly System.Diagnostics.Stopwatch _sinceApplied = System.Diagnostics.Stopwatch.StartNew();
+    private DispatcherTimer? _settle;
+    private bool _wanted;
+    private string _wantedBy = "";
 
     private static string ModeText(CaptureShieldMode mode) => mode switch
     {
@@ -336,6 +385,7 @@ internal sealed class Win32ShieldWindows : IShieldWindows
     {
         if (SetWindowDisplayAffinity(window, affinity))
         {
+            Repaint(window);
             return true;
         }
 
@@ -357,6 +407,7 @@ internal sealed class Win32ShieldWindows : IShieldWindows
 
         // The frame and the lists notice the new style; no move, no size, no z-order, no activation.
         SetWindowPos(window, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged | SwpNoOwnerZOrder);
+        Repaint(window);
         if (IsWindowVisible(window))
         {
             // A visible window keeps its taskbar button until the taskbar is told – without hiding the window.
@@ -381,6 +432,28 @@ internal sealed class Win32ShieldWindows : IShieldWindows
 
         return true;
     }
+
+    /// <summary>
+    /// P3-1-Fix 2: a visible window draws itself and its frame anew right away after its style or affinity changed –
+    /// with a recording running, an old surface must not stay on the screen.
+    /// </summary>
+    private static void Repaint(IntPtr window)
+    {
+        if (IsWindowVisible(window))
+        {
+            RedrawWindow(window, IntPtr.Zero, IntPtr.Zero, RdwInvalidate | RdwErase | RdwFrame | RdwAllChildren | RdwUpdateNow);
+        }
+    }
+
+    private const uint RdwInvalidate = 0x0001;
+    private const uint RdwErase = 0x0004;
+    private const uint RdwAllChildren = 0x0080;
+    private const uint RdwUpdateNow = 0x0100;
+    private const uint RdwFrame = 0x0400;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RedrawWindow(IntPtr window, IntPtr update, IntPtr region, uint flags);
 
     private const int GwlExStyle = -20;
     private const uint SwpNoSize = 0x0001;

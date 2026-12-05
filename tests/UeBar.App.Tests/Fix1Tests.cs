@@ -330,6 +330,7 @@ public sealed class WindowListAndNameTests
             var on = (Style: Style(hwnd), AltTab: InAltTab(hwnd), window.Left, window.Top);
 
             protection.Set(false, "test");
+            protection.Settle(); // "off" right after "on" waits for quiet – apply it now
             var back = (Style: Style(hwnd), AltTab: InAltTab(hwnd), window.Left, window.Top);
 
             // A window that appears while protected is a tool window before anyone sees it.
@@ -338,6 +339,7 @@ public sealed class WindowListAndNameTests
             later.Show();
             var laterStyle = Style(new WindowInteropHelper(later).Handle);
             protection.Set(false, "test");
+            protection.Settle(); // "off" right after "on" waits for quiet – apply it now
             later.Close();
             window.Close();
             return (off, on, back, laterStyle, protection.IsAvailable);

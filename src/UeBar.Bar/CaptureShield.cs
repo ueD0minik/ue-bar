@@ -153,7 +153,9 @@ public sealed class CaptureShield
         Enabled = enabled;
         BlackFallbacks = 0;
         int done = 0, failed = 0, error = 0;
-        foreach (var window in _windows.OwnTopLevelWindows(visibleOnly: enabled))
+        // P3-1-Fix 2: on and off reach the same windows – hidden ones too (they would get it when shown, but a
+        // switch that touches every window is easier to check, and the log counts the same both ways).
+        foreach (var window in _windows.OwnTopLevelWindows(visibleOnly: false))
         {
             if (_exempt.Contains(window) || _windows.IsSystemDialog(window))
             {
@@ -253,4 +255,18 @@ public sealed class CaptureShield
 
         return false;
     }
+}
+
+/// <summary>
+/// P3-1-Fix 2: when a switch of "hide from screen captures" is applied to the windows. Hiding always at once (privacy
+/// first); showing again right after another switch waits until the switching has calmed down, so a quick on-off-on
+/// changes the windows once instead of three times while a recording is running.
+/// </summary>
+public static class CaptureSwitchTiming
+{
+    public static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>Null = apply now; otherwise wait this long, then apply the state wanted by then.</summary>
+    public static TimeSpan? Delay(bool hide, TimeSpan sinceLastApplied) =>
+        hide || sinceLastApplied >= Quiet ? null : Quiet - sinceLastApplied;
 }

@@ -85,15 +85,15 @@ public sealed class CaptureShieldTests
 
         var on = shield.SetEnabled(true);
 
-        Assert.Equal((true, CaptureShieldMode.Exclude, 2, 0), (on.Enabled, on.Mode, on.Windows, on.Failed));
+        Assert.Equal((true, CaptureShieldMode.Exclude, 3, 0), (on.Enabled, on.Mode, on.Windows, on.Failed));
         Assert.Equal(0x11u, windows.Affinity[bar]);
         Assert.Equal(0x11u, windows.Affinity[pin]);
-        Assert.Equal(0u, windows.Affinity[hiddenSettings]); // gets it when it appears
+        Assert.Equal(0x11u, windows.Affinity[hiddenSettings]); // P3-1-Fix 2: hidden ones too, so on and off count the same
 
         windows.Windows[pin] = (false, false); // the pin is hidden while on – off must still reach it
         var off = shield.SetEnabled(false);
 
-        Assert.Equal((false, 2), (off.Enabled, off.Windows));
+        Assert.Equal((false, 3), (off.Enabled, off.Windows));
         Assert.All(windows.Affinity.Values, a => Assert.Equal(0u, a));
         Assert.Equal(0u, shield.ExpectedAffinity);
     }
@@ -303,6 +303,79 @@ public sealed class CaptureShieldListTests
         {
             Styles[window] = exStyle;
             TaskbarChanges.Add((window, inTaskbar));
+            return true;
+        }
+    }
+}
+
+/// <summary>P3-1-Fix 2: switching reaches the same windows both ways, and quick switching is calmed down.</summary>
+public sealed class CaptureSwitchTests
+{
+    [Fact]
+    public void Hiding_is_always_at_once_showing_again_waits_for_quiet()
+    {
+        Assert.Null(CaptureSwitchTiming.Delay(hide: true, TimeSpan.Zero));
+        Assert.Null(CaptureSwitchTiming.Delay(hide: false, CaptureSwitchTiming.Quiet));
+        Assert.Equal(TimeSpan.FromMilliseconds(300), CaptureSwitchTiming.Delay(hide: false, TimeSpan.FromMilliseconds(100)));
+    }
+
+    [Fact]
+    public void On_and_off_count_the_same_windows_hidden_ones_included_and_leave_style_and_affinity_right()
+    {
+        var windows = new CountFake();
+        windows.Add(1, visible: true, style: 0x40000);  // settings
+        windows.Add(2, visible: false, style: 0x80);    // bar, hidden right now
+        windows.Add(3, visible: false, style: 0);       // a pin that is hidden
+        var shield = new CaptureShield(windows, CaptureShieldMode.Exclude);
+
+        for (var round = 0; round < 5; round++)
+        {
+            var on = shield.SetEnabled(true);
+            Assert.Equal(3, on.Windows);
+            Assert.All(windows.Affinity.Values, a => Assert.Equal(CaptureShieldSupport.AffinityExcludeFromCapture, a));
+            Assert.All(windows.Styles.Values, s => Assert.Equal(CaptureShieldSupport.ToolWindow, s & CaptureShieldSupport.ToolWindow));
+
+            var off = shield.SetEnabled(false);
+            Assert.Equal(on.Windows, off.Windows);
+            Assert.All(windows.Affinity.Values, a => Assert.Equal(CaptureShieldSupport.AffinityNone, a));
+            Assert.Equal((0x40000L, 0x80L, 0L), (windows.Styles[1], windows.Styles[2], windows.Styles[3]));
+        }
+    }
+
+    private sealed class CountFake : IShieldWindows
+    {
+        private readonly List<(IntPtr Window, bool Visible)> _windows = [];
+
+        public Dictionary<IntPtr, long> Styles { get; } = [];
+
+        public Dictionary<IntPtr, uint> Affinity { get; } = [];
+
+        public int LastError => 0;
+
+        public void Add(int id, bool visible, long style)
+        {
+            _windows.Add((id, visible));
+            Styles[id] = style;
+            Affinity[id] = 0;
+        }
+
+        public IReadOnlyList<IntPtr> OwnTopLevelWindows(bool visibleOnly) => [.. _windows.Where(w => !visibleOnly || w.Visible).Select(w => w.Window)];
+
+        public bool IsSystemDialog(IntPtr window) => false;
+
+        public uint GetAffinity(IntPtr window) => Affinity.GetValueOrDefault(window);
+
+        public bool SetAffinity(IntPtr window, uint affinity)
+        {
+            Affinity[window] = affinity;
+            return true;
+        }
+
+        public long GetExStyle(IntPtr window) => Styles.GetValueOrDefault(window);
+
+        public bool SetExStyle(IntPtr window, long exStyle, bool inTaskbar)
+        {
+            Styles[window] = exStyle;
             return true;
         }
     }

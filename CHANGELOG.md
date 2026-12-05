@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.8.1 – Switching "hide from screen captures" while being recorded
+
+Bug fix; plugin interface unchanged (1.8).
+
+### Fixed
+- **Mouse stuck and cursor trails over a window after switching "hide from screen captures" while it was being
+  recorded** (e.g. the settings in an OBS window capture), especially when switched quickly several times. Three
+  things together: a quick on-off-on changed every window three times – with the 1.8.0 tool-window style also its
+  frame – while the recording kept grabbing it; a window whose style or capture affinity changed was not redrawn at
+  once; and switching on reached only the visible windows (the log counted 1–2 windows on, 2–5 off). Now:
+  - hiding still happens at once, showing again right after another switch waits until the switching has calmed down
+    (400 ms) and is then applied once – a burst of switches changes the windows once,
+  - every window is drawn anew (frame included) right after its style or affinity changed,
+  - on and off reach the same windows, hidden ones included – the log counts the same both ways.
+
+### Tests
+- The capture code can run a continuous Windows.Graphics.Capture session with the cursor (like OBS's window capture).
+  Desktop tests: switch eight times while the window is recorded → the recording sees the window draw new content
+  again, mouse messages are answered as fast as before, the log counts the same windows on and off; switching that ends
+  on while a recorder keeps grabbing the window → still answering and drawing (~120 frames per second).
+- Switching on and off five times with visible and hidden windows: same count, style and affinity right; the timing
+  rule. 939 tests.
+
+
 ## 1.8.0 – Pin actions fixed, out of the window lists, own window name, isolated tests
 
 Two small new functions and fixes; plugin interface unchanged (1.8).

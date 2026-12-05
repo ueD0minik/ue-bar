@@ -142,9 +142,29 @@ internal static unsafe class GraphicsCapture
     /// <summary>One frame of the window, or null (not supported, window not capturable, no frame in time).</summary>
     public static CapturedPixels? Capture(IntPtr hwnd)
     {
+        CapturedPixels? first = null;
+        using var done = new CancellationTokenSource(FrameWait);
+        Run(hwnd, cursor: false, done.Token, pixels =>
+        {
+            first = pixels;
+            return false; // one is enough
+        });
+        return first;
+    }
+
+    /// <summary>
+    /// A running capture of the window – as OBS's window capture does it (P3-1-Fix 2, to reproduce and test the "hide from
+    /// screen captures" switch while being recorded). Every new frame goes to <paramref name="frame"/> (return false to stop);
+    /// ends with <paramref name="stop"/>. Runs on the calling thread.
+    /// </summary>
+    public static void Watch(IntPtr hwnd, bool cursor, CancellationToken stop, Func<CapturedPixels?, bool> frame) =>
+        Run(hwnd, cursor, stop, frame);
+
+    private static void Run(IntPtr hwnd, bool cursor, CancellationToken stop, Func<CapturedPixels?, bool> onFrame)
+    {
         if (Environment.OSVersion.Version.Build < 18362)
         {
-            return null; // Windows 10 1903 and later
+            return; // Windows 10 1903 and later
         }
 
         RoInitialize(1); // MTA; "already initialized" is fine
@@ -163,52 +183,50 @@ internal static unsafe class GraphicsCapture
             Check(((delegate* unmanaged[Stdcall]<IntPtr, SizeInt32*, int>)Vtbl(item, 7))(item, &size));
             if (size.Width <= 0 || size.Height <= 0)
             {
-                return null;
+                return;
             }
 
             statics = Factory("Windows.Graphics.Capture.Direct3D11CaptureFramePool", IidFramePoolStatics2);
             Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, SizeInt32, IntPtr*, int>)Vtbl(statics, 6))(statics, device, DirectXPixelFormatB8G8R8A8, 1, size, &pool));
             Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Vtbl(pool, 10))(pool, item, &session));
 
-            // No cursor in the picture; no yellow frame on Windows 11 – if Windows does not allow it, the frame stays (it is
-            // only on the screen, which is covered by the picker anyway, never in the picture).
+            // The screenshot: no cursor in the picture, no yellow frame on Windows 11 (if Windows does not allow it, the
+            // frame stays – only on the screen, covered by the picker, never in the picture). A watch takes the cursor like OBS.
             if (QueryInterface(session, IidSession2, out var session2) == 0)
             {
-                ((delegate* unmanaged[Stdcall]<IntPtr, byte, int>)Vtbl(session2, 7))(session2, 0);
+                ((delegate* unmanaged[Stdcall]<IntPtr, byte, int>)Vtbl(session2, 7))(session2, cursor ? (byte)1 : (byte)0);
                 Release(session2);
             }
 
-            if (QueryInterface(session, IidSession3, out var session3) == 0)
+            if (!cursor && QueryInterface(session, IidSession3, out var session3) == 0)
             {
                 ((delegate* unmanaged[Stdcall]<IntPtr, byte, int>)Vtbl(session3, 7))(session3, 0);
                 Release(session3);
             }
 
             Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Vtbl(session, 6))(session)); // StartCapture
-            var until = Environment.TickCount64 + (long)FrameWait.TotalMilliseconds;
-            IntPtr frame = 0;
-            while (frame == 0 && Environment.TickCount64 < until)
+            while (!stop.IsCancellationRequested)
             {
+                IntPtr frame = 0;
                 ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Vtbl(pool, 7))(pool, &frame); // TryGetNextFrame
                 if (frame == 0)
                 {
-                    Thread.Sleep(10); // a single frame, one short wait on our own thread
+                    Thread.Sleep(10); // waiting for the next frame on our own thread
+                    continue;
                 }
-            }
 
-            if (frame == 0)
-            {
-                return null;
-            }
-
-            try
-            {
-                return Read(frame, d3d, context);
-            }
-            finally
-            {
-                Close(frame);
-                Release(frame);
+                try
+                {
+                    if (!onFrame(Read(frame, d3d, context)))
+                    {
+                        return;
+                    }
+                }
+                finally
+                {
+                    Close(frame);
+                    Release(frame);
+                }
             }
         }
         finally

@@ -27,6 +27,8 @@ internal static class Wpf
                 _thread = new Thread(() =>
                 {
                     // A plain Application with the app's resources – the real App would start everything in OnStartup.
+                    // Like the app (BarSettings.SoftwareRendering, default on): software rendering for every window.
+                    System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
                     var app = new Application();
                     foreach (var dictionary in new[] { "Themes/BarTheme.xaml", "Bar/Views/ElementViews.xaml" })
                     {
