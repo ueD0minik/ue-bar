@@ -35,7 +35,8 @@ Screenshots lassen sich als kleine Fenster, die immer obenauf bleiben, auf dem B
 - **Vor Bildschirmaufnahmen verbergen** bei Bildschirmfreigabe und Aufnahmen (siehe unten).
 - **Inhalts-Aktionen**: Plugins können Aktionen für einen Text, einen Screenshot oder einen Eintrag der
   Zwischenablage anbieten („Zusammenfassen“, „Fragen …“) – nach einem Screenshot, mit `Strg + K` im
-  `Win + V`-Verlauf, im Menü eines Pins und für den markierten Text jedes Fensters (`Win + Alt + C`, siehe unten).
+  `Win + V`-Verlauf, im Menü eines Pins und ein **Chat** mit Bildern, den `Win + Alt + C` mit dem markierten Text öffnet
+  (siehe unten).
 
 ## Vor Bildschirmaufnahmen verbergen
 
@@ -87,12 +88,17 @@ Plugins können Aktionen für Inhalte anbieten – zum Beispiel das
 - in der Leiste nach einem Screenshot (**Aktionen …**, `Strg + K`),
 - im `Win + V`-Verlauf: Eintrag wählen, `Strg + K`,
 - im Menü eines Pins (**Aktionen**),
-- für den **markierten Text jedes Fensters**: `Win + Alt + C` (Einstellungen → Allgemein → Inhalts-Aktionen) kopiert die
-  Markierung, gibt der Zwischenablage sofort ihren alten Inhalt zurück und zeigt die Aktionen an der Textmarke.
+- im **Chat** eines Plugins (1.10.0): `Win + Alt + C` (Einstellungen → Allgemein → Inhalts-Aktionen) öffnet ihn;
+  markierter Text des vorderen Fensters kommt als Anhang mit (die Zwischenablage bekommt sofort ihren alten Inhalt
+  zurück). Ist der Chat offen, kommt er nach vorn und der Text wird dort angehängt.
 
-Die Antwort erscheint in einem Fenster der ue Bar: kopieren, anpinnen, **einfügen** in das Fenster, aus dem der Text
-kam (z. B. den korrigierten Text direkt zurück in Word), nachfragen. Ein Plugin bekommt Inhalte nur, wenn du eine
-seiner Aktionen startest; das Gespräch ist weg, sobald du das Fenster schließt.
+Die Antwort erscheint im Chatfenster der ue Bar: Markdown, Bilder (mit `Strg + V` einfügen, hineinziehen oder über die
+Büroklammer – Datei oder Bildschirmbereich, höchstens 5 MB pro Bild), Schnell-Aktionen des Plugins für das Angehängte
+und für jede Antwort kopieren, anpinnen und **einfügen** in das Fenster, aus dem der Text kam (z. B. den korrigierten
+Text direkt zurück in Word). `Enter` sendet, `Umschalt + Enter` macht eine neue Zeile. Ein Plugin kann auch einen **Tab**
+mit seinem Chat direkt in der Bar anbieten (Bearbeiten → Neuer Tab → z. B. „Claude“). Ein Plugin bekommt Inhalte nur,
+wenn du sie sendest oder eine seiner Aktionen startest; das Gespräch lebt nur im Arbeitsspeicher und ist weg, sobald du
+das Fenster schließt oder nach der Leerlaufzeit.
 
 Gut zu wissen: Was `Win + Alt + C` in der anderen App kurz kopiert, kann im **eingebauten Win+V-Verlauf von Windows**
 landen (falls der eingeschaltet ist) – die Kopie macht die andere App, die ue Bar kann sie nicht markieren. Der

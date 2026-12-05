@@ -7,6 +7,8 @@
 #   ueBar-plugin-hello-<version>.zip    sample plugin (samples/HelloPlugin), to try "Add plugin …"
 #   ueBar-plugin-dummy-<version>.zip    test module for developers (not part of the installer)
 #   SHA256SUMS                          SHA-256 of all of the above (format of sha256sum; check with Get-FileHash)
+#   RELEASE-NOTES.md                    one line for the release description: where the SDK package of this version is
+# The SDK package is only there when its version is new (P3-3, build/check-sdk-release.ps1).
 # Plugin ZIPs hold one folder named after the plugin ID (P3-2): unzipped into plugins\ they give plugins\<id>\, and the
 # portable exe also takes the ZIP as it is from plugins\ next to it.
 # The bundled plugins (Home Assistant) go to plugins\<id>\ next to the app; the portable exe carries
@@ -17,21 +19,6 @@ param([switch]$SkipTests)
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
-# A ZIP that holds the folder itself (<name>/...), entries always with "/" (Windows PowerShell 5.1 would write "\").
-function New-FolderZip([string]$Folder, [string]$Zip) {
-    $Folder = (Resolve-Path $Folder).Path.TrimEnd('\', '/')
-    $name = Split-Path -Leaf $Folder
-    if (Test-Path $Zip) { Remove-Item $Zip -Force }
-    $archive = [IO.Compression.ZipFile]::Open($Zip, [IO.Compression.ZipArchiveMode]::Create)
-    try {
-        foreach ($file in Get-ChildItem $Folder -Recurse -File) {
-            $relative = $file.FullName.Substring($Folder.Length + 1).Replace('\', '/')
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$name/$relative", [IO.Compression.CompressionLevel]::Optimal)
-        }
-    } finally {
-        $archive.Dispose()
-    }
-}
 $app = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $app "dist"
 $stage = Join-Path $dist "stage"
@@ -111,6 +98,12 @@ Get-ChildItem $dist -Filter "UeBar.Sdk.*.nupkg" | Remove-Item
 dotnet pack (Join-Path $app "src/UeBar.Sdk/UeBar.Sdk.csproj") -c Release -o $dist --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet pack (SDK) failed" }
 $sdkPackage = Get-ChildItem $dist -Filter "UeBar.Sdk.*.nupkg" | Select-Object -First 1
+# Same version = same file (P3-3): an SDK package whose version is out already is not attached again; the release
+# description says where it is. Other content under a released version stops here.
+$notes = Join-Path $dist "RELEASE-NOTES.md"
+$tag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v$version" }
+& (Join-Path $PSScriptRoot "check-sdk-release.ps1") -Package $sdkPackage.FullName -Tag $tag -NotesFile $notes
+$sdkPackage = Get-ChildItem $dist -Filter "UeBar.Sdk.*.nupkg" | Select-Object -First 1
 
 $pluginZips = @()
 foreach ($plugin in @("samples/HelloPlugin/HelloPlugin.csproj", "plugins/Dummy/src/UeBar.Modules.Dummy.csproj")) {
@@ -119,17 +112,18 @@ foreach ($plugin in @("samples/HelloPlugin/HelloPlugin.csproj", "plugins/Dummy/s
     dotnet build (Join-Path $app $plugin) -c Release -t:PackPlugin "-p:PluginStageDir=$packDir/" --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "PackPlugin failed for $plugin" }
     foreach ($zip in Get-ChildItem $packDir -Filter *.zip) {
-        # PackPlugin zips the files of the plugin folder; the release ZIP holds the folder itself (<id>\plugin.json …).
-        $folder = Get-ChildItem $packDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName "plugin.json") } | Select-Object -First 1
-        if (-not $folder) { throw "No plugin folder in $packDir" }
+        # Since SDK 1.9 PackPlugin puts the plugin folder itself into the ZIP (<id>/plugin.json …) – checked, then taken as it is.
+        $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
+        try { $manifests = @($archive.Entries | Where-Object { $_.FullName -match '^[^/\]+/plugin\.json$' }) } finally { $archive.Dispose() }
+        if ($manifests.Count -ne 1) { throw "$($zip.Name): expected exactly one folder with plugin.json in the ZIP" }
         $target = Join-Path $dist ("ueBar-plugin-" + $zip.Name)
-        New-FolderZip $folder.FullName $target
+        Copy-Item $zip.FullName $target -Force
         $pluginZips += Get-Item $target
     }
 }
 
 # 5) SHA256SUMS of everything this build publishes ("<sha256>  <file>", lower case, LF, no BOM) – P3-2
-$published = @((Get-Item $setup), (Get-Item $portable), $sdkPackage) + $pluginZips
+$published = @((Get-Item $setup), (Get-Item $portable)) + @($sdkPackage | Where-Object { $_ }) + $pluginZips
 $sums = ($published | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }) -join "`n"
 $sumsFile = Join-Path $dist "SHA256SUMS"
 [IO.File]::WriteAllText($sumsFile, $sums + "`n", (New-Object Text.UTF8Encoding($false)))
@@ -141,6 +135,7 @@ Write-Host "Done:" -ForegroundColor Green
 Write-Host ("  Installer        {0,-38} {1}" -f (Split-Path -Leaf $setup), (Size (Get-Item $setup).Length))
 Write-Host ("  Portable         {0,-38} {1}" -f (Split-Path -Leaf $portable), (Size (Get-Item $portable).Length))
 Write-Host ("  Installed        {0,-38} {1}" -f "%LOCALAPPDATA%\Programs\ueBar", (Size $installedBytes))
-Write-Host ("  SDK package      {0,-38} {1:N0} KB" -f $sdkPackage.Name, ($sdkPackage.Length / 1KB))
+if ($sdkPackage) { Write-Host ("  SDK package      {0,-38} {1:N0} KB" -f $sdkPackage.Name, ($sdkPackage.Length / 1KB)) }
+else { Write-Host "  SDK package      unchanged – not attached again (see RELEASE-NOTES.md)" }
 foreach ($zip in $pluginZips) { Write-Host ("  Plugin           {0,-38} {1:N0} KB" -f $zip.Name, ($zip.Length / 1KB)) }
 Write-Host ("  Checksums        {0,-38} {1} files" -f "SHA256SUMS", $published.Count)

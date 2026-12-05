@@ -5,7 +5,7 @@
 
        dotnet build                     plugin.json is copied next to the plugin DLL
        dotnet build -t:PackPlugin       additionally: bin\<Configuration>\plugin\<id>\  (the plugin folder)
-                                        and           bin\<Configuration>\plugin\<id>-<version>.zip
+                                        and           bin\<Configuration>\plugin\<id>-<version>.zip  (with the folder <id>\ inside, SDK 1.9)
 
      The ZIP (or the folder) is what "Add plugin …" in the ue Bar settings takes. -->
 <Project>
@@ -48,10 +48,21 @@
     <Copy SourceFiles="@(_PluginFile)" DestinationFiles="@(_PluginFile->'$(PluginStageDir)$(PluginId)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="false" />
   </Target>
 
-  <!-- Builds the plugin and packs the plugin folder into <id>-<version>.zip -->
+  <!-- Builds the plugin and packs the plugin folder into <id>-<version>.zip. Since SDK 1.9 the ZIP holds the folder
+       itself (<id>/plugin.json …): unzipped into "plugins" it is plugins\<id>\ right away, and ue Bar takes it as it is
+       next to the portable exe. ue Bar still accepts ZIPs with the files right in them. -->
   <Target Name="PackPlugin" DependsOnTargets="Build;StagePlugin">
+    <PropertyGroup>
+      <_PluginZipRoot>$([System.IO.Path]::Combine($(MSBuildProjectDirectory), $(IntermediateOutputPath), 'pluginzip'))\</_PluginZipRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <_PluginZipFile Include="$(PluginStageDir)$(PluginId)\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(_PluginZipRoot)" />
+    <Copy SourceFiles="@(_PluginZipFile)" DestinationFiles="@(_PluginZipFile->'$(_PluginZipRoot)$(PluginId)\%(RecursiveDir)%(Filename)%(Extension)')" />
     <MakeDir Directories="$(PluginPackageDir)" />
-    <ZipDirectory SourceDirectory="$(PluginStageDir)$(PluginId)" DestinationFile="$(PluginPackageDir)$(PluginId)-$(PluginVersion).zip" Overwrite="true" />
+    <ZipDirectory SourceDirectory="$(_PluginZipRoot)" DestinationFile="$(PluginPackageDir)$(PluginId)-$(PluginVersion).zip" Overwrite="true" />
+    <RemoveDir Directories="$(_PluginZipRoot)" />
     <Message Importance="high" Text="Plugin package: $(PluginPackageDir)$(PluginId)-$(PluginVersion).zip" />
   </Target>
 </Project>

@@ -16,9 +16,11 @@ using UeBar.Sdk;
 namespace UeBar.App.ContentActions;
 
 /// <summary>
-/// Hotkey "Send marked text to …" (P3-1, default Win+Alt+C): copies the marking of the window in front (the clipboard
-/// gets its old content back at once), then shows the list of content actions for it at the text cursor. The window
-/// it came from is the target of "Paste" in the answer window. Content goes nowhere until the user picks an action.
+/// Hotkey Win+Alt+C (P3-1, since P3-3 "open the chat"): copies the marking of the window in front (the clipboard gets its
+/// old content back at once) and opens the chat of the first plugin that has one (<see cref="ContentActionInfo.IsChat"/>)
+/// with the text attached above the input field – or an empty chat when nothing is marked. An open chat comes to the
+/// front and gets the text attached. The window it came from is the target of "Paste". Content goes to the plugin only
+/// when the user sends or picks a quick action. Without a chat plugin it shows the list of content actions as before.
 /// </summary>
 internal sealed class SelectionAction
 {
@@ -97,38 +99,51 @@ internal sealed class SelectionAction
     {
         try
         {
-            if (_actions.GetActions(ContentKinds.Text).Count == 0)
+            var chat = _actions.FindChat();
+            if (chat is null && _actions.GetActions(ContentKinds.Text).Count == 0)
             {
                 Notice?.Invoke(Localization.Loc.Get("Selection_NoActions"));
                 return;
             }
 
             var target = PasteService.TargetOf(Win32.GetForegroundWindow());
-            if (target is null)
+            if (target is null && chat is null)
             {
                 Notice?.Invoke(Localization.Loc.Get("Selection_NoWindow"));
                 return;
             }
 
-            SelectionCopyResult result;
-            using (_watcher.PauseReporting())
+            // Our own windows (the chat itself, the bar) have no target – nothing to copy there.
+            string? text = null;
+            if (target is not null)
             {
-                result = await SelectionCopier.CopyAsync(new WindowsSelectionIo(), (delay, ct) => Task.Delay(delay, ct), CancellationToken.None);
+                SelectionCopyResult result;
+                using (_watcher.PauseReporting())
+                {
+                    result = await SelectionCopier.CopyAsync(new WindowsSelectionIo(), (delay, ct) => Task.Delay(delay, ct), CancellationToken.None);
+                }
+
+                _log.Info(null, $"Marked text: {result.Outcome}{(result.Text is { } t ? $", {t.Length} chars" : "")}, clipboard restored {result.Restored}{(result.WaitedForKeys ? ", waited for the hotkey's keys" : "")}");
+                text = result.Outcome == SelectionCopyOutcome.Text ? result.Text : null;
+                if (text is null && chat is null)
+                {
+                    Notice?.Invoke(Localization.Loc.Get(result.Outcome == SelectionCopyOutcome.Failed ? "Selection_Failed" : "Selection_Nothing"));
+                    return;
+                }
             }
 
-            _log.Info(null, $"Marked text: {result.Outcome}{(result.Text is { } t ? $", {t.Length} chars" : "")}, clipboard restored {result.Restored}{(result.WaitedForKeys ? ", waited for the hotkey's keys" : "")}");
-            if (result.Outcome != SelectionCopyOutcome.Text || result.Text is not { } text)
+            if (chat is null)
             {
-                Notice?.Invoke(Localization.Loc.Get(result.Outcome == SelectionCopyOutcome.Failed ? "Selection_Failed" : "Selection_Nothing"));
+                await _actions.ChooseAsync(null, new ContentItem { Text = text, SourceTitle = target!.Title }, new ContentActionStart
+                {
+                    Origin = ContentOrigin.Selection,
+                    PasteTarget = target,
+                    Placement = ChoicePlacement.Caret,
+                }, CancellationToken.None);
                 return;
             }
 
-            await _actions.ChooseAsync(null, new ContentItem { Text = text, SourceTitle = target.Title }, new ContentActionStart
-            {
-                Origin = ContentOrigin.Selection,
-                PasteTarget = target,
-                Placement = ChoicePlacement.Caret,
-            }, CancellationToken.None);
+            OpenChat(_actions, chat, text, target);
         }
         catch (Exception ex)
         {
@@ -139,6 +154,15 @@ internal sealed class SelectionAction
             Volatile.Write(ref _running, 0);
         }
     }
+
+    /// <summary>P3-3: always the chat – with the marked text as an attachment, or empty; an open chat comes to the front.</summary>
+    internal static bool OpenChat(ContentActionService actions, ContentActionEntry chat, string? text, PasteTarget? target) =>
+        actions.Run(null, chat.ModuleId, chat.Action.Id, string.IsNullOrWhiteSpace(text) ? ContentItem.Empty : new ContentItem { Text = text, SourceTitle = target?.Title }, new ContentActionStart
+        {
+            Origin = ContentOrigin.Selection,
+            PasteTarget = target,
+            AttachOnly = true,
+        });
 
     /// <summary>The real clipboard and keyboard (UI thread – the clipboard needs STA).</summary>
     internal sealed class WindowsSelectionIo : ISelectionIo

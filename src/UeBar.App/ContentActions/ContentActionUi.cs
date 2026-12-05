@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Dominik Poschinger
 
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using UeBar.App.ClipHistory;
 using UeBar.App.Infrastructure;
 using UeBar.App.Localization;
+using UeBar.Bar;
 using UeBar.Core.Logging;
 using UeBar.Core.Modules;
 using UeBar.Core.Pins;
@@ -14,11 +16,12 @@ using UeBar.Sdk;
 namespace UeBar.App.ContentActions;
 
 /// <summary>
-/// The app's side of content actions (P3-1): the list of actions in the choice popup and the answer windows. Copy,
-/// paste and pin of an answer go through the app's own clipboard, paste and pin services (as the host, not as a
-/// module). Several answer windows may be open; each forgets its conversation when it closes.
+/// The app's side of content actions (P3-1): the list of actions in the choice popup and the chat windows (P3-3, before:
+/// answer windows). Copy, paste and pin of an answer go through the app's own clipboard, paste and pin services (as the
+/// host, not as a module). Several windows may be open – a chat action has one; each forgets its conversation when it
+/// closes. The place of the chat window is remembered per device (settings section "chatWindow").
 /// </summary>
-internal sealed class ContentActionUi : IHostContentActionUi
+internal sealed class ContentActionUi : IHostContentActionUi, IChatHost
 {
     /// <summary>Writer ID of the answer window for the clipboard (the history then shows it like the pins' "Copy").</summary>
     public const string HostId = "content-actions";
@@ -29,7 +32,7 @@ internal sealed class ContentActionUi : IHostContentActionUi
     private readonly PasteService _paste;
     private readonly PinManager _pins;
     private readonly IUeLogger _log;
-    private readonly List<ResponseWindow> _open = [];
+    private readonly List<ChatWindow> _open = [];
 
     public ContentActionUi(Dispatcher dispatcher, ChoicePopupHost popup, ClipboardAccess clipboard, PasteService paste, PinManager pins, IUeLogger log)
     {
@@ -40,6 +43,12 @@ internal sealed class ContentActionUi : IHostContentActionUi
         _pins = pins;
         _log = log;
     }
+
+    /// <summary>Where the chat window's place is kept (null = not remembered, e.g. in tests).</summary>
+    public UeBar.Core.Settings.SettingsService? Settings { get; set; }
+
+    /// <summary>The core's screen area picker for "Attach image → Screen area".</summary>
+    public IScreenAreaPicker? ScreenAreaPicker { get; set; }
 
     /// <summary>Short notices ("Copied"); null = none.</summary>
     public Action<string>? Notice { get; set; }
@@ -74,18 +83,80 @@ internal sealed class ContentActionUi : IHostContentActionUi
     {
         try
         {
-            var window = new ResponseWindow(session, this);
+            var window = new ChatWindow(session, this);
             _open.Add(window);
-            window.SourceInitialized += (_, _) => window.PlaceNearMouse();
+            var placed = session.IsChat && Restore(window);
+            if (!placed)
+            {
+                window.SourceInitialized += (_, _) => window.PlaceNearMouse();
+            }
+
             window.Show();
-            window.PlaceNearMouse();
+            if (!placed)
+            {
+                window.PlaceNearMouse();
+            }
         }
         catch (Exception ex)
         {
-            _log.Error(null, "Answer window could not be opened", ex);
+            _log.Error(null, "Chat window could not be opened", ex);
             session.Dispose();
         }
     });
+
+    /// <summary>P3-3: the chat is open already – to the front (Win+Alt+C again).</summary>
+    public void Activate(ContentActionSession session) => _dispatcher.BeginInvoke(() =>
+    {
+        if (_open.FirstOrDefault(w => ReferenceEquals(w.Session, session)) is { } window)
+        {
+            window.BringToFront();
+        }
+    });
+
+    /// <summary>The open chat window of a session (tests).</summary>
+    internal ChatWindow? WindowOf(ContentActionSession session) => _open.FirstOrDefault(w => ReferenceEquals(w.Session, session));
+
+    /// <summary>The saved place of the chat window, if it is still on a screen.</summary>
+    private bool Restore(ChatWindow window)
+    {
+        if (Settings is null)
+        {
+            return false;
+        }
+
+        var saved = Settings.GetSection<ChatWindowSettings>(ChatWindowSettings.SectionName);
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+        var scale = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+        var areas = System.Windows.Forms.Screen.AllScreens
+            .Select(s => new DipRect(s.WorkingArea.Left / scale, s.WorkingArea.Top / scale, s.WorkingArea.Width / scale, s.WorkingArea.Height / scale))
+            .ToList();
+        if (ChatPlacement.Restore(saved, areas) is not { } place)
+        {
+            return false;
+        }
+
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        (window.Left, window.Top, window.Width, window.Height) = (place.X, place.Y, place.Width, place.Height);
+        return true;
+    }
+
+    /// <summary>Keeps the place of a chat window (only chats – one window per chat).</summary>
+    internal void RememberPlacement(ChatWindow window)
+    {
+        if (Settings is null || !window.Session.IsChat || window.WindowState != WindowState.Normal || !window.IsLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            Settings.SetSection(ChatWindowSettings.SectionName, ChatPlacement.Save(new DipRect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _log.Warn(null, $"Chat window place not saved: {ex.Message}");
+        }
+    }
 
     /// <summary>Closes every answer window (e.g. at exit) – the conversations are gone.</summary>
     public void CloseAll()
@@ -96,7 +167,54 @@ internal sealed class ContentActionUi : IHostContentActionUi
         }
     }
 
-    internal void Closed(ResponseWindow window) => _open.Remove(window);
+    internal void Closed(ChatWindow window) => _open.Remove(window);
+
+    public async Task<byte[]?> PickScreenAreaAsync(Window? hide)
+    {
+        if (ScreenAreaPicker is not { } picker)
+        {
+            return null;
+        }
+
+        // The chat window goes out of the way (also when it is not hidden from captures), and comes back in any case.
+        var wasVisible = hide?.IsVisible == true;
+        if (wasVisible)
+        {
+            hide!.Hide();
+            await Task.Delay(80);
+        }
+
+        try
+        {
+            var result = await picker.PickScreenAreaAsync(new ScreenAreaRequest(ScreenAreaMode.Region), CancellationToken.None);
+            return result?.Image;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException)
+        {
+            _log.Warn(null, $"Screen area for the chat failed: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            if (wasVisible)
+            {
+                hide!.Show();
+                hide.Activate();
+            }
+        }
+    }
+
+    public void ShowImage(byte[] png, Window? owner)
+    {
+        try
+        {
+            new ImageViewWindow(png).Show();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            _log.Warn(null, $"Image could not be shown: {ex.Message}");
+        }
+    }
 
     public Task<bool> CopyAsync(string text) => _clipboard.SetContentAsync(HostId, new ClipboardContent { Text = text }, CancellationToken.None);
 

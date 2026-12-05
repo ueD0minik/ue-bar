@@ -33,8 +33,8 @@ text) and [Clipboard](plugins/Clipboard/README.md) (history with `Win + V`) come
 - OLED protection (dimming, pixel shift), light on resources when collapsed.
 - **Hide from screen captures** for screen sharing and recordings (see below).
 - **Content actions**: plugins can offer things to do with a text, a screenshot or a clipboard entry
-  ("Summarize", "Ask …") – after a screenshot, with `Ctrl + K` in the `Win + V` history, in the menu of a pin and
-  for the marked text of any window (`Win + Alt + C`, see below).
+  ("Summarize", "Ask …") – after a screenshot, with `Ctrl + K` in the `Win + V` history and in the menu of a pin,
+  and a **chat** with images that `Win + Alt + C` opens with the marked text (see below).
 
 ## Hide from screen captures
 
@@ -84,12 +84,16 @@ Plugins can offer actions for content – for example the
 - on the bar after a screenshot (**Actions …**, `Ctrl + K`),
 - in the `Win + V` history: select an entry, `Ctrl + K`,
 - in the menu of a pin (**Actions**),
-- for the **marked text of any window**: `Win + Alt + C` (Settings → General → Content actions) copies the marking,
-  gives the clipboard its old content back at once and shows the actions at the text cursor.
+- in the **chat** of a plugin (1.10.0): `Win + Alt + C` (Settings → General → Content actions) opens it; text marked
+  in the window in front comes along as an attachment (the clipboard gets its old content back at once). With the chat
+  open it comes to the front and the text is attached there.
 
-The answer appears in a window of ue Bar: copy, pin, **paste** into the window the text came from (e.g. the corrected
-text straight back into Word), ask a follow-up. A plugin gets content only when you start one of its actions; the
-conversation is forgotten when you close the window.
+The answer appears in the chat window of ue Bar: Markdown, images (paste with `Ctrl + V`, drag them in or use the paper
+clip – file or screen area, at most 5 MB each), quick actions of the plugin for what you attached, and for every answer
+copy, pin and **paste** into the window the text came from (e.g. the corrected text straight back into Word). `Enter`
+sends, `Shift + Enter` makes a new line. A plugin can also offer a **tab** with its chat right in the bar (edit mode →
+New tab → e.g. "Claude"). A plugin gets content only when you send it or start one of its actions; the conversation
+lives in memory only and is forgotten when you close the window or after the idle time.
 
 Good to know: what `Win + Alt + C` copies in the other app for a moment can end up in the **built-in Win+V history of
 Windows** (if that is switched on) – the other app makes that copy, ue Bar cannot mark it. The old content it puts back
@@ -206,7 +210,7 @@ its own version and a ZIP in the releases, not part of the installer:
 
 | Plugin | What it does |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat, `c <question>`, content actions (ask about a screenshot, summarize, translate, correct) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
 
 ### Plugins by others
 

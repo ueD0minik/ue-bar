@@ -21,6 +21,11 @@ public interface IHostContentActionUi
     void ShowProblem(ContentActionProblem problem, string? actionLabel)
     {
     }
+
+    /// <summary>P3-3: the window of this (chat) session is open already – bring it to the front.</summary>
+    void Activate(ContentActionSession session)
+    {
+    }
 }
 
 /// <summary>Why an action did not start (P3-1-Fix 1).</summary>
@@ -46,6 +51,9 @@ public sealed class ContentActionService
 
     private readonly ModuleRegistry _registry;
     private readonly IUeLogger _log;
+    private readonly Lock _lock = new();
+    private readonly List<ContentActionSession> _chatWindows = [];
+    private readonly Dictionary<string, ContentActionSession> _embedded = new(StringComparer.Ordinal);
 
     public ContentActionService(ModuleRegistry registry, IUeLogger log)
     {
@@ -127,22 +135,180 @@ public sealed class ContentActionService
         }
 
         var ownChat = start.Origin == ContentOrigin.Chat && string.Equals(callerModuleId, moduleId, StringComparison.OrdinalIgnoreCase);
-        if ((content.Kinds & action.Action.Kinds) == 0 && !(ownChat && content.IsEmpty))
+
+        // P3-3: a chat takes any content as an attachment – when the core (Win+Alt+C) or the plugin itself opens it.
+        var chatByUser = action.Action.IsChat && (callerModuleId is null || string.Equals(callerModuleId, moduleId, StringComparison.OrdinalIgnoreCase));
+        if ((content.Kinds & action.Action.Kinds) == 0 && !(ownChat && content.IsEmpty) && !chatByUser)
         {
             _log.Warn(callerModuleId, $"Content action {moduleId}/{actionId}: content does not fit ({content.Kinds})");
             ui.ShowProblem(ContentActionProblem.WrongContent, action.Action.Label);
             return false;
         }
 
-        var session = new ContentActionSession(this, action, content, start);
-        _log.Info(moduleId, $"Content action {actionId} opened ({Describe(content)}, {start.Origin}{(callerModuleId is null ? "" : $", from {callerModuleId}")})");
+        // P3-3: one window per chat action – an open one comes to the front and takes the content and the question.
+        if (action.Action.IsChat && OpenChatWindow(moduleId, actionId) is { } open)
+        {
+            open.PasteTarget = start.PasteTarget ?? open.PasteTarget;
+            var attached = content.IsEmpty ? AttachResult.Empty : open.Attach(content);
+            _log.Info(moduleId, $"Content action {actionId}: open chat brought to the front ({(attached == AttachResult.Added ? Describe(content) + " attached" : "nothing attached")}, {start.Origin})");
+            ui.Activate(open);
+            if (!string.IsNullOrWhiteSpace(start.Question))
+            {
+                _ = open.SendAsync(start.Question);
+            }
+
+            return true;
+        }
+
+        var attachOnly = action.Action.IsChat && (start.AttachOnly || content.Kinds != ContentKinds.None && (content.Kinds & action.Action.Kinds) == 0);
+        var session = new ContentActionSession(this, action, attachOnly ? ContentItem.Empty : content, start);
+        if (attachOnly && !content.IsEmpty)
+        {
+            session.Attach(content);
+        }
+
+        if (action.Action.IsChat)
+        {
+            lock (_lock)
+            {
+                _chatWindows.Add(session);
+            }
+        }
+
+        _log.Info(moduleId, $"Content action {actionId} opened ({Describe(content)}{(attachOnly && !content.IsEmpty ? " attached" : "")}, {start.Origin}{(callerModuleId is null ? "" : $", from {callerModuleId}")})");
         ui.Show(session);
-        if (!action.Action.AsksQuestion || !string.IsNullOrWhiteSpace(start.Question))
+        var sends = attachOnly
+            ? !string.IsNullOrWhiteSpace(start.Question)
+            : !action.Action.AsksQuestion || !string.IsNullOrWhiteSpace(start.Question);
+        if (sends)
         {
             _ = session.SendAsync(start.Question);
         }
 
         return true;
+    }
+
+    /// <summary>P3-3: the first chat action (<see cref="ContentActionInfo.IsChat"/>) of the running modules, or null.</summary>
+    public ContentActionEntry? FindChat()
+    {
+        foreach (var (entry, provider) in _registry.GetCapabilities<IContentActionProvider>())
+        {
+            var read = _registry.Invoke(entry.Id, "Read content actions", _ => provider.ContentActions);
+            if (read.Succeeded && read.Value?.FirstOrDefault(a => a is { IsChat: true } && !string.IsNullOrWhiteSpace(a.Id) && !string.IsNullOrWhiteSpace(a.Label)) is { } chat)
+            {
+                return new ContentActionEntry(entry.Id, entry.DisplayName, chat);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The open chat window of this action (a chat has one window), or null.</summary>
+    public ContentActionSession? OpenChatWindow(string moduleId, string actionId)
+    {
+        lock (_lock)
+        {
+            return _chatWindows.FirstOrDefault(s => !s.IsDisposed
+                && string.Equals(s.Action.ModuleId, moduleId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(s.Action.Action.Id, actionId, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>
+    /// P3-3: the chat inside a tile (<see cref="ChatElement"/>): one per <paramref name="key"/> (the tile), kept while the
+    /// app runs – also while the bar is closed and when the tile is drawn again – until it is idle
+    /// (<see cref="ForgetIdleEmbedded"/>). Null when the module does not offer the action (any more).
+    /// </summary>
+    public ContentActionSession? GetEmbedded(string key, string moduleId, string actionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
+        lock (_lock)
+        {
+            if (_embedded.TryGetValue(key, out var existing) && !existing.IsDisposed
+                && string.Equals(existing.Action.ModuleId, moduleId, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(existing.Action.Action.Id, actionId, StringComparison.Ordinal))
+            {
+                return existing;
+            }
+        }
+
+        if (Find(moduleId, actionId) is not { } action)
+        {
+            return null;
+        }
+
+        var session = new ContentActionSession(this, action, ContentItem.Empty, new ContentActionStart { Origin = ContentOrigin.Chat }, key);
+        ContentActionSession? replaced;
+        lock (_lock)
+        {
+            _embedded.TryGetValue(key, out replaced);
+            _embedded[key] = session;
+        }
+
+        replaced?.Dispose();
+        _log.Info(moduleId, $"Content action {actionId}: chat in a tile ready");
+        return session;
+    }
+
+    /// <summary>Chats in tiles that have something to forget.</summary>
+    public int EmbeddedWithContent
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _embedded.Values.Count(s => !s.IsDisposed && s.HasContent);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Forgets chats in tiles that were not used for the provider's idle time (the app checks once a minute while one
+    /// has content). Returns how many were forgotten.
+    /// </summary>
+    public int ForgetIdleEmbedded(DateTimeOffset now)
+    {
+        List<ContentActionSession> idle;
+        lock (_lock)
+        {
+            idle = [.. _embedded.Values.Where(s => !s.IsDisposed && s.HasContent && s.IsIdle(now))];
+        }
+
+        foreach (var session in idle)
+        {
+            session.Clear();
+            _log.Info(session.Action.ModuleId, $"Content action {session.Action.Action.Id}: chat in a tile idle – forgotten");
+        }
+
+        return idle.Count;
+    }
+
+    /// <summary>Forgets every chat in a tile (exit).</summary>
+    public void DisposeEmbedded()
+    {
+        List<ContentActionSession> all;
+        lock (_lock)
+        {
+            all = [.. _embedded.Values];
+            _embedded.Clear();
+        }
+
+        foreach (var session in all)
+        {
+            session.Dispose();
+        }
+    }
+
+    internal void Forget(ContentActionSession session)
+    {
+        lock (_lock)
+        {
+            _chatWindows.Remove(session);
+            if (session.EmbeddedKey is { } key && _embedded.TryGetValue(key, out var current) && ReferenceEquals(current, session))
+            {
+                _embedded.Remove(key);
+            }
+        }
     }
 
     /// <summary>Shows the list of actions for the content and starts the chosen one.</summary>
@@ -183,370 +349,3 @@ public sealed class ContentActionService
     }
 }
 
-/// <summary>
-/// One conversation in an answer window (P3-1): the content, the turns so far and the answer that is coming in.
-/// Lives in memory only – <see cref="Clear"/> ("New chat") and <see cref="Dispose"/> (window closed, idle) forget
-/// everything. Raises <see cref="Changed"/> on any thread.
-/// </summary>
-public sealed class ContentActionSession : IDisposable
-{
-    private readonly ContentActionService _service;
-    private readonly Lock _lock = new();
-    private readonly List<ContentTurn> _turns = [];
-    private readonly StringBuilder _answer = new();
-    private CancellationTokenSource? _running;
-    private int _turnNumber;
-    private string? _lastQuestion;
-    private bool _disposed;
-
-    internal ContentActionSession(ContentActionService service, ContentActionEntry action, ContentItem content, ContentActionStart start)
-    {
-        _service = service;
-        Action = action;
-        Content = content;
-        Start = start;
-        LastUsed = DateTimeOffset.UtcNow;
-    }
-
-    public ContentActionEntry Action { get; }
-
-    public ContentActionStart Start { get; }
-
-    /// <summary>The content of the first turn (empty after <see cref="Clear"/>).</summary>
-    public ContentItem Content { get; private set; }
-
-    public IReadOnlyList<ContentTurn> Turns
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return [.. _turns];
-            }
-        }
-    }
-
-    /// <summary>The question of the turn that runs or ran last.</summary>
-    public string? CurrentQuestion
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _lastQuestion;
-            }
-        }
-    }
-
-    /// <summary>The answer of the turn that runs or ran last (Markdown).</summary>
-    public string CurrentAnswer
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _answer.ToString();
-            }
-        }
-    }
-
-    public string? Status { get; private set; }
-
-    public string? Error { get; private set; }
-
-    public bool IsRunning { get; private set; }
-
-    /// <summary>A turn has run (or runs) – the window shows the answer area.</summary>
-    public bool HasStarted { get; private set; }
-
-    public IReadOnlyList<ResponseOption> Options { get; private set; } = [];
-
-    public string? SelectedOption { get; private set; }
-
-    /// <summary>What "Copy", "Paste" and "Pin" use; the whole answer if the provider set nothing.</summary>
-    public string ResultText
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return _resultText ?? _answer.ToString();
-            }
-        }
-    }
-
-    private string? _resultText;
-
-    public DateTimeOffset LastUsed { get; private set; }
-
-    /// <summary>How long the provider keeps a conversation without use.</summary>
-    public TimeSpan IdleTimeout
-    {
-        get
-        {
-            if (_service.Registry.Find(Action.ModuleId)?.Module is not IContentActionProvider provider)
-            {
-                return TimeSpan.FromMinutes(15);
-            }
-
-            var read = _service.Registry.Invoke(Action.ModuleId, "Read conversation timeout", _ => provider.ConversationIdleTimeout);
-            return read.Succeeded && read.Value > TimeSpan.Zero ? read.Value : TimeSpan.FromMinutes(15);
-        }
-    }
-
-    public bool IsDisposed => _disposed;
-
-    /// <summary>Something changed – re-read the properties. Any thread.</summary>
-    public event EventHandler? Changed;
-
-    /// <summary>
-    /// Starts a turn: the first one with the content, later ones as follow-ups with the turns so far. A running turn
-    /// is cancelled first. Returns when the turn has finished.
-    /// </summary>
-    public Task SendAsync(string? question) => RunTurnAsync(question, replaceLast: false);
-
-    /// <summary>Runs the last turn again with another option (e.g. another model).</summary>
-    public Task SelectOptionAsync(string optionId)
-    {
-        lock (_lock)
-        {
-            SelectedOption = optionId;
-        }
-
-        if (!HasStarted)
-        {
-            Raise();
-            return Task.CompletedTask;
-        }
-
-        // The last turn is asked again and its answer replaced.
-        string? question;
-        lock (_lock)
-        {
-            question = _lastQuestion;
-        }
-
-        return RunTurnAsync(question, replaceLast: true);
-    }
-
-    /// <summary>Stops the running turn (what came so far stays).</summary>
-    public void Cancel()
-    {
-        lock (_lock)
-        {
-            _running?.Cancel();
-        }
-    }
-
-    /// <summary>"New chat": forgets the content, the turns and the answer.</summary>
-    public void Clear()
-    {
-        Cancel();
-        lock (_lock)
-        {
-            _turns.Clear();
-            _answer.Clear();
-            _resultText = null;
-            _lastQuestion = null;
-            Content = ContentItem.Empty;
-            Error = null;
-            Status = null;
-            HasStarted = false;
-            _turnNumber++;
-        }
-
-        LastUsed = DateTimeOffset.UtcNow;
-        _service.Log.Info(Action.ModuleId, $"Content action {Action.Action.Id}: new chat");
-        Raise();
-    }
-
-    /// <summary>Marks the conversation as used (typing counts as use).</summary>
-    public void Touch() => LastUsed = DateTimeOffset.UtcNow;
-
-    public void Dispose()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        Cancel();
-        lock (_lock)
-        {
-            _disposed = true;
-            _turns.Clear();
-            _answer.Clear();
-            _resultText = null;
-            _lastQuestion = null;
-            Content = ContentItem.Empty;
-            _turnNumber++;
-        }
-
-        _service.Log.Info(Action.ModuleId, $"Content action {Action.Action.Id}: closed, conversation forgotten");
-    }
-
-    private async Task RunTurnAsync(string? question, bool replaceLast)
-    {
-        if (_disposed || _service.Registry.Find(Action.ModuleId) is not { IsAvailable: true } entry || entry.Module is not IContentActionProvider provider)
-        {
-            Fail(_disposed ? null : "module");
-            return;
-        }
-
-        CancellationTokenSource cts;
-        ContentActionRequest request;
-        int turn;
-        lock (_lock)
-        {
-            // A turn that is still running is finished as it is (its partial answer becomes history).
-            if (IsRunning)
-            {
-                _running?.Cancel();
-            }
-
-            if (!replaceLast && HasStarted && (_answer.Length > 0 || _lastQuestion is not null))
-            {
-                FinishTurnLocked();
-            }
-
-            _running?.Dispose();
-            _running = cts = new CancellationTokenSource();
-            turn = ++_turnNumber;
-            _answer.Clear();
-            _resultText = null;
-            _lastQuestion = string.IsNullOrWhiteSpace(question) ? null : question.Trim();
-            Error = null;
-            Status = null;
-            IsRunning = true;
-            HasStarted = true;
-            request = new ContentActionRequest(Action.Action.Id, Content)
-            {
-                Question = _lastQuestion,
-                History = [.. _turns],
-                OptionId = SelectedOption,
-                Origin = Start.Origin,
-                UiLanguage = _service.UiLanguage?.Invoke(),
-            };
-        }
-
-        LastUsed = DateTimeOffset.UtcNow;
-        Raise();
-        var writer = new Writer(this, turn);
-        var clock = Stopwatch.StartNew();
-        var result = await _service.Registry.InvokeAsync<bool>(
-            entry.Id,
-            $"Content action {Action.Action.Id}",
-            async (_, ct) =>
-            {
-                await provider.RunContentActionAsync(request, writer, ct).ConfigureAwait(false);
-                return true;
-            },
-            ContentActionService.TurnTimeout,
-            reportFaults: false,
-            cts.Token).ConfigureAwait(false);
-
-        lock (_lock)
-        {
-            if (turn != _turnNumber)
-            {
-                return; // a newer turn (or "New chat") took over
-            }
-
-            IsRunning = false;
-            Status = null;
-            Error = result.Outcome switch
-            {
-                GuardOutcome.Success or GuardOutcome.Canceled => null,
-                GuardOutcome.TimedOut => "timeout",
-                _ => result.Exception?.Message is { Length: > 0 } message ? message : "error",
-            };
-        }
-
-        LastUsed = DateTimeOffset.UtcNow;
-        _service.Log.Info(entry.Id, $"Content action {Action.Action.Id}: turn {(result.Outcome == GuardOutcome.Success ? "done" : result.Outcome.ToString().ToLowerInvariant())} in {clock.Elapsed.TotalSeconds:0.0} s ({Turns.Count} earlier turns)");
-        Raise();
-    }
-
-    /// <summary>Moves the current question and answer into the history.</summary>
-    private void FinishTurnLocked()
-    {
-        if (_answer.Length > 0 || _lastQuestion is not null)
-        {
-            _turns.Add(new ContentTurn(_lastQuestion, _answer.ToString()));
-        }
-
-        IsRunning = false;
-    }
-
-    private void Fail(string? reason)
-    {
-        if (reason is null)
-        {
-            return;
-        }
-
-        lock (_lock)
-        {
-            Error = reason;
-            IsRunning = false;
-        }
-
-        Raise();
-    }
-
-    private void Raise()
-    {
-        try
-        {
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception ex)
-        {
-            _service.Log.Error(Action.ModuleId, "Answer window update failed", ex);
-        }
-    }
-
-    /// <summary>The provider's pen – bound to one turn, ignored afterwards.</summary>
-    private sealed class Writer(ContentActionSession session, int turn) : IContentResponse
-    {
-        private bool Current(Action change)
-        {
-            lock (session._lock)
-            {
-                if (session._disposed || turn != session._turnNumber || !session.IsRunning)
-                {
-                    return false;
-                }
-
-                change();
-            }
-
-            session.Raise();
-            return true;
-        }
-
-        public void Append(string markdown)
-        {
-            if (!string.IsNullOrEmpty(markdown))
-            {
-                Current(() => session._answer.Append(markdown));
-            }
-        }
-
-        public void SetText(string markdown) => Current(() =>
-        {
-            session._answer.Clear();
-            session._answer.Append(markdown);
-        });
-
-        public void SetStatus(string? text) => Current(() => session.Status = string.IsNullOrWhiteSpace(text) ? null : text);
-
-        public void SetOptions(IReadOnlyList<ResponseOption> options, string? selectedId) => Current(() =>
-        {
-            session.Options = [.. (options ?? []).Where(o => o is not null && !string.IsNullOrWhiteSpace(o.Id))];
-            session.SelectedOption = selectedId;
-        });
-
-        public void SetResultText(string? text) => Current(() => session._resultText = text);
-    }
-}

@@ -180,6 +180,9 @@
   <data name="Plugin_ZipSkipped" xml:space="preserve">
     <value>The plugin ZIP "{0}" next to the exe is skipped: {1}</value>
   </data>
+  <data name="Plugin_PortableNewerFails" xml:space="preserve">
+    <value>This plugin is next to the exe more than once. Version {0} ({1}) does not load: {2} The newest version that loads is used: {3} ({4}).</value>
+  </data>
   <data name="Plugin_PortableTwice" xml:space="preserve">
     <value>This plugin is next to the exe more than once. The higher version {2} ({3}) is used, this copy {0} ({1}) is ignored.</value>
   </data>

@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.10.0 – A real chat: images, paragraphs, Win+Alt+C, chat tab
+
+New functions; plugin interface **1.9** (SDK package 1.9.0) – only extended, every plugin of 1.8 keeps working.
+
+### Added
+- **The answer window is now a chat window** (`ChatView`, one building block for the window and the tab, drawn by the
+  core – nothing plugin-specific in it): history with Markdown answers and images as small pictures (a click shows
+  them big), **images** by `Ctrl + V`, drag and drop or the paper clip "Attach image" (file or screen area – the window
+  steps aside while picking), several per message, at most 5 MB each (bigger ones are scaled down once to 2000 px,
+  otherwise refused), each removable with ✕ before sending, at most 10 per message. **Quick actions** of the same plugin
+  as buttons above the input field – they work on what was attached last. **Copy, Pin and Paste for every answer**, the
+  model switcher stays. The input field grows up to 8 lines, then scrolls. The chat window remembers its place and size
+  per device (settings section `chatWindow`; a place on a missing monitor is not used). Hidden from captures like every
+  window. Prepared for 1.11: a "tool step" message type with confirm/reject (no function yet).
+- **`Win + Alt + C` always opens the chat** of the first plugin that has one: marked text comes along as an attachment
+  above the input field (the clipboard is restored as before), nothing marked = an empty chat; with the chat open it
+  comes to the front and the text is attached there. The list of actions without a chat stays at `Ctrl + K` in the
+  `Win + V` history, after a screenshot and in the pin menu. Without a chat plugin `Win + Alt + C` shows that list.
+- **Tab templates:** "New tab" in edit mode offers an empty tab or a template of a plugin (e.g. "Claude"). A chat in a
+  tile (building block `ChatElement`) is the same chat as in the window; it lives while the app runs – also while the
+  bar is closed, then nothing is drawn – and is forgotten after the plugin's idle time (one check a minute, only while a
+  chat in a tile has content). While its field has the keyboard the bar stays open, like the Assist field.
+- **Plugin interface 1.9:** `ContentItem.Images` / `AllImages` / `FromImages` (several images; `ImagePng` stays the
+  first), `ContentActionInfo.IsChat`, `ContentTurn.ActionId` / `Attachments`, `ContentActionRequest.Attachments` (the
+  first message's attachments are in `Content`, so 1.8 plugins see them), `ContentActionStart.AttachOnly`,
+  `ChatElement`, `TabTemplate` and `ITabTemplateProvider`.
+
+### Fixed
+- **`Ctrl + V` pasted only the first paragraph** into the input field of the answer window: the field did not take
+  returns (`AcceptsReturn` off – WPF then keeps only the first line). Now the whole text with its paragraphs. Fields with
+  one line (quick search, Assist, edit fields …) join the lines into one instead of cutting them.
+
+### Plugins and release
+- **Same plugin twice next to the portable exe:** the newest version **that also loads** wins – a higher one that cannot
+  load (e.g. it needs a newer interface) gives way to the next older one, and the Plugins page says why.
+- **`PackPlugin`** (SDK 1.9) puts the plugin folder itself into the ZIP (`<id>/plugin.json …`); ue Bar still takes both
+  layouts.
+- **Same SDK version = same file:** `src/UeBar.Sdk/PublicApi.txt` lists the public surface and the build files of the SDK
+  (a test keeps it up to date) and goes into the package. The release attaches the SDK package only when its version is
+  new; otherwise the release description names the release that has it, and a package with the same version but other
+  content stops the release (`build/check-sdk-release.ps1`).
+- The bundled plugins carry interface 1.9.
+
+### Tests
+- Core: attachments per message (first as content, later as attachments), limits and ✕, quick actions of the same
+  plugin and their content, result text per answer, one chat window per chat action (Win+Alt+C attaches, brings to the
+  front), another plugin cannot put content into a chat, chats in tiles kept and forgotten when idle (nothing in the
+  log), tool steps, tab templates through the guard; newest loadable plugin copy wins; `PublicApi.txt`.
+- Desktop (real windows, the real clipboard marked and given back): three paragraphs pasted whole into the chat and as
+  one line into a one-line field, Enter sends / the field takes new lines, an image by `Ctrl + V` sent with the
+  question, drag and drop and a file (a text file is left out) and ✕, nothing drawn while hidden, nothing written to
+  disk. Without a window: Win+Alt+C with and without marking and with an open chat, "New tab" with a template, a big
+  image scaled below 5 MB and a hopeless one refused.
+
 ## 1.9.0 – Plugin ZIPs "plug and play" next to the portable exe
 
 New function; plugin interface unchanged (1.8, SDK package 1.8.0) – every plugin keeps working.

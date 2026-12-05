@@ -29,4 +29,8 @@
     <DataTemplate DataType="{x:Type tiles:IconGridElement}">
         <views:IconGridElementView />
     </DataTemplate>
+    <!-- P3-3: the core's chat inside a tile -->
+    <DataTemplate DataType="{x:Type tiles:ChatElement}">
+        <views:ChatElementView />
+    </DataTemplate>
 </ResourceDictionary>

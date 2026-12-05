@@ -89,6 +89,11 @@
                               ItemsSource="{Binding VisibleElements}"
                               IsHitTestVisible="{Binding IsInteractive}"
                               Visibility="{Binding ShowElements, Converter={StaticResource BoolToVisibility}}" />
+                <!-- P3-3: the chat fills the tile -->
+                <ContentControl Grid.Row="1" Margin="0,6,0,0" Focusable="False"
+                                Content="{Binding FullElement}"
+                                IsHitTestVisible="{Binding IsInteractive}"
+                                Visibility="{Binding HasFullElement, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
         </Border>
 

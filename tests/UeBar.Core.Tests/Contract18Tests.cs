@@ -13,10 +13,11 @@ namespace UeBar.Core.Tests;
 public sealed class Contract18Tests
 {
     [Fact]
-    public void Contract_is_1_8()
+    public void Contract_is_1_8_or_newer()
     {
-        Assert.Equal(new Version(1, 8), CoreApiVersion.Version);
-        Assert.Equal("1.8", CoreApiVersion.Text);
+        Assert.Equal(1, CoreApiVersion.Major);
+        Assert.True(CoreApiVersion.Minor >= 8);
+        Assert.True(CoreApiVersion.Supports(new Version(1, 8)));
     }
 
     [Fact]

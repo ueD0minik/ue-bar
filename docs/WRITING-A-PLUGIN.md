@@ -33,7 +33,7 @@ in a release is called `ueBar-plugin-<id>-<version>.zip`.
 ```powershell
 dotnet new classlib -n MyPlugin -f net10.0
 cd MyPlugin
-dotnet add package UeBar.Sdk --version 1.8.0
+dotnet add package UeBar.Sdk --version 1.9.0
 ```
 
 - Target `net10.0` (not `net10.0-windows`): plugins do not reference WPF. A plugin that needs
@@ -66,7 +66,7 @@ Next to the `.csproj`:
   "author": "Your Name",
   "license": "GPL-3.0-or-later",
   "homepage": "https://example.org/myplugin",
-  "sdkVersion": "1.8",
+  "sdkVersion": "1.9",
   "entryAssembly": "MyPlugin.dll"
 }
 ```
@@ -391,8 +391,8 @@ if (context is IHotkeyTakeoverService hotkeys)
 
 A plugin can offer things to do with a **text, an image or a file list** – "Summarize", "Translate", "Ask …".
 ue Bar shows them where the user has such content: on the bar after a screenshot ("Actions …", `Ctrl + K`), in the
-`Win + V` history (`Ctrl + K` on an entry), in the menu of a pin ("Actions") and for the marked text of any window
-(hotkey **"Send marked text to …"**, default `Win + Alt + C`). The core draws the answer – your plugin needs no WPF:
+`Win + V` history (`Ctrl + K` on an entry) and in the menu of a pin ("Actions"). The core draws the answer in its chat
+window – your plugin needs no WPF:
 
 ```csharp
 public sealed class MyModule : IModule, IContentActionProvider
@@ -439,6 +439,39 @@ public sealed class MyModule : IModule, IContentActionProvider
   (`Origin`), where "Paste" goes (`PasteTarget`, e.g. `ChoicePopupResult.Target`), where the list appears and a first
   question. Your **own** actions can also start without content – a chat or a quick command
   (`Origin = ContentOrigin.Chat`, `Question = "…"`).
+
+### The chat, images and tab templates (1.9)
+
+Since ue Bar 1.10.0 the answer window is a **chat window** – and a plugin can have a real chat:
+
+```csharp
+new("chat", "Chat with Me", ContentKinds.None) { IsChat = true, AsksQuestion = true },
+```
+
+- **`IsChat`:** the first chat action of the running plugins is what `Win + Alt + C` opens – with the text marked in the
+  window in front attached above the input field (nothing marked = an empty chat). A chat action has **one** window:
+  starting it again brings it to the front, attaches the content and sends `ContentActionStart.Question` if there is one.
+  `ContentActionStart.AttachOnly = true` attaches content without sending (for your own starts).
+- **Attachments per message:** the user pastes images (`Ctrl + V`), drags them in or attaches a file or a screen area –
+  several per message, PNG, at most 5 MB each. In the **first** turn they are in `request.Content` (plugins of 1.8 see
+  them there), later in `request.Attachments`; earlier turns carry theirs in `ContentTurn.Attachments`. Several images:
+  `ContentItem.AllImages` (`ImagePng` stays the first one).
+- **Quick actions:** the window shows your other actions as buttons for what was attached last. Clicking one runs it as
+  the next turn of the same conversation: `request.ActionId` is the action of **this** turn, `ContentTurn.ActionId` the
+  one of each earlier turn – build the prompt per turn.
+- **Chat in a tile** (`ChatElement`, a building block): the core draws the same chat inside the tile and talks to
+  `ActionId` of the tile's module. It lives while ue Bar runs (also while the bar is closed – nothing is drawn then),
+  is forgotten after `ConversationIdleTimeout` and never stored. Best in a big tile as wide as the grid (`6x4`; too wide
+  tiles are cut to the grid).
+- **Tab templates** (`ITabTemplateProvider`): "New tab" in edit mode lists them next to the empty tab; adding one creates
+  a normal tab with your tiles (the core sets `Module` and new IDs):
+
+```csharp
+public IReadOnlyList<TabTemplate> TabTemplates =>
+[
+    new("me", "Me") { Icon = "U+E8BD", Tiles = [new TileConfig { Type = "me.chatpanel", Size = new TileSize(6, 4) }] },
+];
+```
 
 ### Entries of a settings list as tiles (1.5)
 
@@ -522,12 +555,12 @@ dotnet build -c Release -t:PackPlugin
 This builds and writes
 
 - `bin\Release\plugin\<id>\` – the plugin folder exactly as ue Bar loads it, and
-- `bin\Release\plugin\<id>-<version>.zip` – the same as a ZIP (the files right in the ZIP).
+- `bin\Release\plugin\<id>-<version>.zip` – the same as a ZIP, with the folder in it (`<id>\plugin.json` …, since
+  SDK 1.9; before it held the files right in the ZIP).
 
-ue Bar takes both layouts of a ZIP: the files right in it, or one folder with `plugin.json` in it. For a release,
-prefer the folder (`<id>\plugin.json` …, e.g. `[IO.Compression.ZipFile]::CreateFromDirectory("bin\Release\plugin\<id>",
-"<id>-<version>.zip", "Optimal", $true)`): unzipped into `plugins\` it gives `plugins\<id>\` right away. The plugins of
-ue Bar and of ue-bar-plugins are packed like that since 1.9.0. Publish a `SHA256SUMS` with your ZIPs.
+ue Bar takes both layouts of a ZIP: the files right in it, or one folder with `plugin.json` in it. The folder is the
+better one for a release: unzipped into `plugins\` it gives `plugins\<id>\` right away. The plugins of ue Bar and of
+ue-bar-plugins are packed like that since 1.9.0. Publish a `SHA256SUMS` with your ZIPs.
 
 In ue Bar: **Settings → Plugins → Add plugin …**, pick the ZIP (or "Add from folder …"). ue Bar
 checks it (plugin.json, the DLL, the interface version), shows who made it with a clear warning
@@ -565,7 +598,7 @@ checksum of the plugin's code files (`.dll`, `.exe`, `*.deps.json`, `plugin.json
 - The **major** version changes only for an unavoidable breaking change. Plugins for another major
   version are not loaded – Settings → Plugins says why.
 
-A plugin that needs `1.8` is not loaded by a ue Bar that offers `1.7` (it says "update ue Bar").
+A plugin that needs `1.9` is not loaded by a ue Bar that offers `1.8` (it says "update ue Bar").
 
 ## Rules
 

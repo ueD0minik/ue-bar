@@ -632,6 +632,41 @@
             </Button>
         </WrapPanel>
 
+        <!-- P3-3: "New tab" with tab templates of plugins: empty tab or a template -->
+        <Border CornerRadius="18" Background="{StaticResource TileOffBrush}" Padding="12,4,12,12" Margin="0,0,0,12"
+                DataContext="{Binding Edit}" Visibility="{Binding IsChoosingTab, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource EditLabel}" Text="{l:T Edit_NewTabChoose}" />
+                <WrapPanel>
+                    <Button Height="34" Padding="12,0" Margin="0,0,6,6" Style="{StaticResource BarButton}" Background="{StaticResource TabInactiveBrush}"
+                            Command="{Binding AddEmptyTabCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource IconText}" FontSize="12" Text="&#xE710;" Margin="0,0,6,0" />
+                            <TextBlock Text="{l:T Edit_EmptyTab}" FontSize="12" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding TabTemplateChoices}" ItemsPanel="{StaticResource WrapItems}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Height="34" Padding="12,0" Margin="0,0,6,6" Style="{StaticResource BarButton}" Background="{StaticResource TabInactiveBrush}"
+                                        ToolTip="{Binding Detail}"
+                                        Command="{Binding DataContext.AddTemplateTabCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource IconText}" FontSize="12" Margin="0,0,6,0"
+                                                   Text="{Binding Icon, Converter={StaticResource IconGlyph}}" Visibility="{Binding Icon, Converter={StaticResource NullToCollapsed}}" />
+                                        <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Height="34" Padding="12,0" Margin="0,0,6,6" Style="{StaticResource BarButton}" Command="{Binding CancelTabChoiceCommand}"
+                            Content="{l:T Common_Cancel}" FontSize="12" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
         <!-- Tab properties (editing) -->
         <Border CornerRadius="18" Background="{StaticResource TileOffBrush}" Padding="12,4,12,12" Margin="0,0,0,12"
                 DataContext="{Binding Edit}" Visibility="{Binding ShowTabProperties, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">

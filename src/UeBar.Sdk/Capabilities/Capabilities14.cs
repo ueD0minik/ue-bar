@@ -29,8 +29,20 @@ public sealed record ContentItem
 
     public string? Text { get; init; }
 
-    /// <summary>An image as PNG.</summary>
+    /// <summary>An image as PNG – the first of <see cref="Images"/> when there are several (contract 1.9).</summary>
     public byte[]? ImagePng { get; init; }
+
+    /// <summary>
+    /// Contract 1.9 (P3-3): all images as PNG, e.g. several pasted into a chat message. Null = only <see cref="ImagePng"/>.
+    /// Set it with <see cref="FromImages"/>, which also fills <see cref="ImagePng"/> for plugins that know only one image.
+    /// </summary>
+    public IReadOnlyList<byte[]>? Images { get; init; }
+
+    /// <summary>Contract 1.9: every image – <see cref="Images"/>, or <see cref="ImagePng"/> alone.</summary>
+    public IReadOnlyList<byte[]> AllImages =>
+        Images is { Count: > 0 } images ? [.. images.Where(i => i is { Length: > 0 })]
+        : ImagePng is { Length: > 0 } png ? [png]
+        : [];
 
     /// <summary>Full paths of files and folders – only the paths, never the files.</summary>
     public IReadOnlyList<string>? Files { get; init; }
@@ -41,7 +53,7 @@ public sealed record ContentItem
     /// <summary>The kinds this content has.</summary>
     public ContentKinds Kinds =>
         (string.IsNullOrWhiteSpace(Text) ? ContentKinds.None : ContentKinds.Text)
-        | (ImagePng is { Length: > 0 } ? ContentKinds.Image : ContentKinds.None)
+        | (ImagePng is { Length: > 0 } || Images?.Any(i => i is { Length: > 0 }) == true ? ContentKinds.Image : ContentKinds.None)
         | (Files is { Count: > 0 } ? ContentKinds.Files : ContentKinds.None);
 
     public bool IsEmpty => Kinds == ContentKinds.None;
@@ -49,6 +61,13 @@ public sealed record ContentItem
     public static ContentItem FromText(string text) => new() { Text = text };
 
     public static ContentItem FromImage(byte[] png) => new() { ImagePng = png };
+
+    /// <summary>Contract 1.9: several images (PNG); <see cref="ImagePng"/> is the first one.</summary>
+    public static ContentItem FromImages(IReadOnlyList<byte[]> pngs)
+    {
+        ArgumentNullException.ThrowIfNull(pngs);
+        return new() { ImagePng = pngs.Count > 0 ? pngs[0] : null, Images = pngs.Count > 1 ? [.. pngs] : null };
+    }
 }
 
 /// <summary>Where the user started a content action.</summary>
@@ -95,15 +114,35 @@ public sealed record ContentActionInfo(string Id, string Label, ContentKinds Kin
     /// main buttons of the answer window.
     /// </summary>
     public bool ReplacesContent { get; init; }
+
+    /// <summary>
+    /// Contract 1.9 (P3-3): the plugin's free chat (usually with <see cref="ContentKinds.None"/>). The core opens it for
+    /// "Win+Alt+C" (with the marked text attached) and for <see cref="ChatElement"/>; the first chat action of the
+    /// running plugins is used. Its window shows the plugin's other actions as quick actions for attached content.
+    /// </summary>
+    public bool IsChat { get; init; }
 }
 
 /// <summary>One finished turn of the conversation in an answer window (memory only, gone when it closes).</summary>
 /// <param name="Question">What the user asked (null for the first turn of an action without a question).</param>
 /// <param name="Answer">The whole answer as Markdown.</param>
-public sealed record ContentTurn(string? Question, string Answer);
+public sealed record ContentTurn(string? Question, string Answer)
+{
+    /// <summary>
+    /// Contract 1.9: the action of this turn (in a chat a quick action can differ from turn to turn); null only from a
+    /// host before 1.9 – then it is <see cref="ContentActionRequest.ActionId"/>.
+    /// </summary>
+    public string? ActionId { get; init; }
+
+    /// <summary>
+    /// Contract 1.9: what the user attached to this message (images, a marked text) – null for none. The content of the
+    /// first turn is <see cref="ContentActionRequest.Content"/>.
+    /// </summary>
+    public ContentItem? Attachments { get; init; }
+}
 
 /// <summary>What the core asks a provider to do.</summary>
-/// <param name="ActionId">The action (<see cref="ContentActionInfo.Id"/>).</param>
+/// <param name="ActionId">The action of this turn (<see cref="ContentActionInfo.Id"/>; in a chat also a quick action, contract 1.9).</param>
 /// <param name="Content">The content the user chose (may be empty for <see cref="ContentOrigin.Chat"/>).</param>
 public sealed record ContentActionRequest(string ActionId, ContentItem Content)
 {
@@ -112,6 +151,12 @@ public sealed record ContentActionRequest(string ActionId, ContentItem Content)
 
     /// <summary>Earlier turns in the same answer window, oldest first – empty for the first turn.</summary>
     public IReadOnlyList<ContentTurn> History { get; init; } = [];
+
+    /// <summary>
+    /// Contract 1.9 (P3-3): what the user attached to this message in a chat (pasted images, a marked text), null = none.
+    /// In the first turn of a conversation it is in <see cref="Content"/> instead, so plugins built for 1.8 see it too.
+    /// </summary>
+    public ContentItem? Attachments { get; init; }
 
     /// <summary>The option the user picked in the answer window (<see cref="IContentResponse.SetOptions"/>); null = the provider's default.</summary>
     public string? OptionId { get; init; }
@@ -186,6 +231,13 @@ public sealed record ContentActionStart
 
     /// <summary>A first question that is sent at once (e.g. the text after a quick command).</summary>
     public string? Question { get; init; }
+
+    /// <summary>
+    /// Contract 1.9 (P3-3): for a chat action (<see cref="ContentActionInfo.IsChat"/>): the content is attached to the
+    /// input field instead of being sent – the user types or picks a quick action. An open chat window of the same
+    /// action is brought to the front and gets the content attached (one chat window per chat action).
+    /// </summary>
+    public bool AttachOnly { get; init; }
 }
 
 /// <summary>

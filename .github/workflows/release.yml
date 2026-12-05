@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dominik Poschinger
 # On a tag v*: build installer + portable executable, the SDK package and the plugin ZIPs
-# (sample plugin, test module) and attach them with SHA256SUMS to a GitHub release.
+# (sample plugin, test module) and attach them with SHA256SUMS to a GitHub release. The SDK package only when its
+# version is new (P3-3).
 name: Release
 
 on:
@@ -33,6 +34,9 @@ jobs:
 
       - name: Build, test and package
         shell: pwsh
+        env:
+          # The SDK check lists the earlier releases (same SDK version = same file, P3-3).
+          GH_TOKEN: ${{ github.token }}
         run: ./build/publish.ps1
 
       # Test logs need a sign-in on GitHub – the results as an artifact make a red run readable.
@@ -50,6 +54,8 @@ jobs:
         with:
           name: ue Bar ${{ github.ref_name }}
           generate_release_notes: true
+          # Where the SDK package of this version is (attached only when its version is new).
+          body_path: dist/RELEASE-NOTES.md
           files: |
             dist/ueBar-Setup-*.exe
             dist/ueBar-*-portable.exe

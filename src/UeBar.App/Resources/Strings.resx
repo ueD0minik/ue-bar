@@ -1502,10 +1502,10 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
     <value>Content actions</value>
   </data>
   <data name="Selection_Hotkey" xml:space="preserve">
-    <value>Send marked text to …</value>
+    <value>Open the chat</value>
   </data>
   <data name="Selection_Hotkey_Hint" xml:space="preserve">
-    <value>Copies the marked text of the window in front (the clipboard is restored) and shows the actions of the plugins for it. Default {0}.</value>
+    <value>Opens the chat of a plugin. Marked text of the window in front comes along as an attachment (the clipboard is restored); with an open chat it is added there. Without a chat plugin: the actions for the marked text. Default {0}.</value>
   </data>
   <data name="Pin_Actions" xml:space="preserve">
     <value>Actions</value>
@@ -1533,5 +1533,80 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   </data>
   <data name="Privacy_WindowName_Hint" xml:space="preserve">
     <value>How the windows of ue Bar are called in other programs (e.g. the window list of OBS), at most {0} characters. Only the window titles – the program itself stays &quot;ue Bar&quot; (process, file, tray). Empty = &quot;ue Bar&quot;.</value>
+  </data>
+  <data name="Edit_NewTabChoose" xml:space="preserve">
+    <value>New tab: empty or from a template</value>
+  </data>
+  <data name="Edit_EmptyTab" xml:space="preserve">
+    <value>Empty tab</value>
+  </data>
+  <data name="Chat_EmptyHint" xml:space="preserve">
+    <value>Ask anything. Paste images with Ctrl+V, drag them in or attach them with the paper clip. Shift+Enter makes a new line. Nothing is saved.</value>
+  </data>
+  <data name="Chat_Placeholder" xml:space="preserve">
+    <value>Message … (Enter sends)</value>
+  </data>
+  <data name="Chat_Attach" xml:space="preserve">
+    <value>Attach image</value>
+  </data>
+  <data name="Chat_AttachFile" xml:space="preserve">
+    <value>Image from a file …</value>
+  </data>
+  <data name="Chat_AttachScreen" xml:space="preserve">
+    <value>Capture a screen area</value>
+  </data>
+  <data name="Chat_ImageFiles" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="Chat_AllFiles" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="Chat_ScreenArea" xml:space="preserve">
+    <value>Screen area</value>
+  </data>
+  <data name="Chat_ImageOpen" xml:space="preserve">
+    <value>Show big</value>
+  </data>
+  <data name="Chat_ImageClose" xml:space="preserve">
+    <value>A click or Esc closes it</value>
+  </data>
+  <data name="Chat_RemoveAttachment" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Chat_ImageTooBig" xml:space="preserve">
+    <value>The image is too big (more than {0} MB, also when scaled down).</value>
+  </data>
+  <data name="Chat_ImageFileTooBig" xml:space="preserve">
+    <value>{0} is too big (more than {1} MB).</value>
+  </data>
+  <data name="Chat_ImageUnreadable" xml:space="preserve">
+    <value>This image cannot be read.</value>
+  </data>
+  <data name="Chat_ImageScaled" xml:space="preserve">
+    <value>Image scaled down to stay under 5 MB</value>
+  </data>
+  <data name="Chat_TooManyImages" xml:space="preserve">
+    <value>At most {0} images per message.</value>
+  </data>
+  <data name="Chat_StepApprove" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Chat_StepReject" xml:space="preserve">
+    <value>Reject</value>
+  </data>
+  <data name="Chat_Step_Proposed" xml:space="preserve">
+    <value>Waiting for confirmation</value>
+  </data>
+  <data name="Chat_Step_Approved" xml:space="preserve">
+    <value>Confirmed</value>
+  </data>
+  <data name="Chat_Step_Rejected" xml:space="preserve">
+    <value>Rejected</value>
+  </data>
+  <data name="Chat_Step_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Chat_Step_Failed" xml:space="preserve">
+    <value>Failed</value>
   </data>
 </root>

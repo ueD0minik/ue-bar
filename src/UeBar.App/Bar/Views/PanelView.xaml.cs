@@ -162,6 +162,14 @@ public partial class PanelView : UserControl
     /// <summary>Assist field clicked – the app then allows the focus (M6).</summary>
     public event EventHandler? AssistInputRequested;
 
+    /// <summary>P3-3: a chat in a tile no longer has the keyboard – the bar may close again.</summary>
+    public event EventHandler? InputEnded;
+
+    /// <summary>P3-3: a chat in a tile wants the keyboard – like the Assist field.</summary>
+    public void RequestInput() => AssistInputRequested?.Invoke(this, EventArgs.Empty);
+
+    public void EndInput() => InputEnded?.Invoke(this, EventArgs.Empty);
+
     /// <summary>Focus into the quick search field (after opening by hotkey).</summary>
     public void FocusQuickSearch() => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
     {

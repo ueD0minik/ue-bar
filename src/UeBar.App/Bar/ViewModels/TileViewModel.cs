@@ -249,14 +249,29 @@ internal sealed class TileViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // P3-3: a chat fills the tile below its title (only in tiles of two rows or more) – nothing else is shown.
+        var chat = Size.Rows >= 2 ? snapshot.OfType<ChatElement>().FirstOrDefault() : null;
+        if (!ReferenceEquals(chat, FullElement))
+        {
+            FullElement = chat;
+            OnPropertyChanged(nameof(FullElement));
+            OnPropertyChanged(nameof(HasFullElement));
+        }
+
         // 2x1: only the first element (e.g. brightness); 2x2 and larger: all.
-        var visible = Size.Rows <= 1 ? snapshot.Take(1) : snapshot;
+        var rest = snapshot.Where(e => e is not ChatElement).ToArray();
+        var visible = chat is not null ? [] : Size.Rows <= 1 ? rest.Take(1) : rest;
         VisibleElements.Clear();
         foreach (var element in visible)
         {
             VisibleElements.Add(element);
         }
     }
+
+    /// <summary>P3-3: an element that fills the tile (the chat), or null.</summary>
+    public TileElement? FullElement { get; private set; }
+
+    public bool HasFullElement => FullElement is not null && ShowElements;
 
     private static void Dispatch(Action action)
     {

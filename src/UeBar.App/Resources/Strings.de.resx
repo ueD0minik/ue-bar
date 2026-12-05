@@ -1502,10 +1502,10 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
     <value>Inhalts-Aktionen</value>
   </data>
   <data name="Selection_Hotkey" xml:space="preserve">
-    <value>Markierten Text an …</value>
+    <value>Chat öffnen</value>
   </data>
   <data name="Selection_Hotkey_Hint" xml:space="preserve">
-    <value>Kopiert den markierten Text des vorderen Fensters (die Zwischenablage wird wiederhergestellt) und zeigt die Aktionen der Plugins dafür. Standard {0}.</value>
+    <value>Öffnet den Chat eines Plugins. Markierter Text des vorderen Fensters kommt als Anhang mit (die Zwischenablage wird wiederhergestellt); bei offenem Chat wird er dort angehängt. Ohne Chat-Plugin: die Aktionen für den markierten Text. Standard {0}.</value>
   </data>
   <data name="Pin_Actions" xml:space="preserve">
     <value>Aktionen</value>
@@ -1533,5 +1533,80 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   </data>
   <data name="Privacy_WindowName_Hint" xml:space="preserve">
     <value>Wie die Fenster der ue Bar in anderen Programmen heißen (z. B. in der Fensterliste von OBS), höchstens {0} Zeichen. Nur die Fenstertitel – das Programm selbst bleibt „ue Bar“ (Prozess, Datei, Tray). Leer = „ue Bar“.</value>
+  </data>
+  <data name="Edit_NewTabChoose" xml:space="preserve">
+    <value>Neuer Tab: leer oder aus einer Vorlage</value>
+  </data>
+  <data name="Edit_EmptyTab" xml:space="preserve">
+    <value>Leerer Tab</value>
+  </data>
+  <data name="Chat_EmptyHint" xml:space="preserve">
+    <value>Frag einfach. Bilder mit Strg+V einfügen, hineinziehen oder mit der Büroklammer anhängen. Umschalt+Enter macht eine neue Zeile. Es wird nichts gespeichert.</value>
+  </data>
+  <data name="Chat_Placeholder" xml:space="preserve">
+    <value>Nachricht … (Enter sendet)</value>
+  </data>
+  <data name="Chat_Attach" xml:space="preserve">
+    <value>Bild anhängen</value>
+  </data>
+  <data name="Chat_AttachFile" xml:space="preserve">
+    <value>Bild aus Datei …</value>
+  </data>
+  <data name="Chat_AttachScreen" xml:space="preserve">
+    <value>Bildschirmbereich aufnehmen</value>
+  </data>
+  <data name="Chat_ImageFiles" xml:space="preserve">
+    <value>Bilder</value>
+  </data>
+  <data name="Chat_AllFiles" xml:space="preserve">
+    <value>Alle Dateien</value>
+  </data>
+  <data name="Chat_ScreenArea" xml:space="preserve">
+    <value>Bildschirmbereich</value>
+  </data>
+  <data name="Chat_ImageOpen" xml:space="preserve">
+    <value>Groß anzeigen</value>
+  </data>
+  <data name="Chat_ImageClose" xml:space="preserve">
+    <value>Klick oder Esc schließt</value>
+  </data>
+  <data name="Chat_RemoveAttachment" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="Chat_ImageTooBig" xml:space="preserve">
+    <value>Das Bild ist zu groß (mehr als {0} MB, auch verkleinert).</value>
+  </data>
+  <data name="Chat_ImageFileTooBig" xml:space="preserve">
+    <value>{0} ist zu groß (mehr als {1} MB).</value>
+  </data>
+  <data name="Chat_ImageUnreadable" xml:space="preserve">
+    <value>Dieses Bild lässt sich nicht lesen.</value>
+  </data>
+  <data name="Chat_ImageScaled" xml:space="preserve">
+    <value>Bild verkleinert, damit es unter 5 MB bleibt</value>
+  </data>
+  <data name="Chat_TooManyImages" xml:space="preserve">
+    <value>Höchstens {0} Bilder pro Nachricht.</value>
+  </data>
+  <data name="Chat_StepApprove" xml:space="preserve">
+    <value>Bestätigen</value>
+  </data>
+  <data name="Chat_StepReject" xml:space="preserve">
+    <value>Ablehnen</value>
+  </data>
+  <data name="Chat_Step_Proposed" xml:space="preserve">
+    <value>Wartet auf Bestätigung</value>
+  </data>
+  <data name="Chat_Step_Approved" xml:space="preserve">
+    <value>Bestätigt</value>
+  </data>
+  <data name="Chat_Step_Rejected" xml:space="preserve">
+    <value>Abgelehnt</value>
+  </data>
+  <data name="Chat_Step_Done" xml:space="preserve">
+    <value>Erledigt</value>
+  </data>
+  <data name="Chat_Step_Failed" xml:space="preserve">
+    <value>Fehlgeschlagen</value>
   </data>
 </root>

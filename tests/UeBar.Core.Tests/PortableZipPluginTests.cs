@@ -15,9 +15,9 @@ namespace UeBar.Core.Tests;
 public sealed class PortableZipPluginTests
 {
     /// <summary>A plugin folder made into a ZIP next to the exe: files right in the ZIP, or in one folder named after the ID.</summary>
-    private static string Zip(PluginSandbox box, string id, bool inFolder, string version = "1.0.0", string? name = null)
+    private static string Zip(PluginSandbox box, string id, bool inFolder, string version = "1.0.0", string? name = null, string sdkVersion = "1.0")
     {
-        var source = box.Add(Path.Combine(box.Root, "build-" + Guid.NewGuid().ToString("N")), id, version: version);
+        var source = box.Add(Path.Combine(box.Root, "build-" + Guid.NewGuid().ToString("N")), id, sdkVersion: sdkVersion, version: version);
         Directory.CreateDirectory(box.Portable);
         var zip = Path.Combine(box.Portable, name ?? $"ueBar-plugin-{id}-{version}.zip");
         File.Delete(zip);
@@ -193,6 +193,42 @@ public sealed class PortableZipPluginTests
         var plugins = box.Host(portable: true).Discover();
         Assert.Equal(newer, Assert.Single(plugins, p => !p.IsDuplicate).Archive);
         Assert.NotNull(Assert.Single(plugins, p => p.IsDuplicate).SupersededBy);
+    }
+
+    [Fact]
+    public void A_higher_version_that_does_not_load_gives_way_to_the_next_older_one()
+    {
+        // P3-3: the newest version that also loads wins.
+        using var box = new PluginSandbox();
+        var folder = box.Add(box.Portable, "fallback", version: "1.0.0");
+        var newer = Zip(box, "fallback", inFolder: true, version: "1.2.0", sdkVersion: "1.99");
+        var newest = Zip(box, "fallback", inFolder: true, version: "2.0.0", sdkVersion: "2.0");
+
+        var plugins = box.Host(portable: true).Discover();
+        var used = Assert.Single(plugins, p => !p.IsDuplicate);
+        Assert.Equal((folder, "1.0.0", PluginState.NeedsApproval), (used.Directory, used.Manifest!.Version, used.State));
+        var ignored = plugins.Where(p => p.IsDuplicate).OrderBy(p => p.Archive, StringComparer.Ordinal).ToList();
+        Assert.Equal([newer, newest], ignored.Select(p => p.Archive).Order(StringComparer.Ordinal));
+        Assert.All(ignored, p =>
+        {
+            Assert.Same(used, p.SupersededBy);
+            Assert.Equal(PluginState.Incompatible, p.State);
+            Assert.Contains("1.0.0", p.Problem!, StringComparison.Ordinal);
+        });
+        Assert.Contains(box.Log.Entries, e => e.Message.Contains("does not load – using the older 1.0.0", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void If_no_copy_loads_the_highest_version_is_shown_with_its_problem()
+    {
+        using var box = new PluginSandbox();
+        box.Add(box.Portable, "none", version: "1.0.0", sdkVersion: "1.99");
+        var newer = Zip(box, "none", inFolder: true, version: "1.1.0", sdkVersion: "1.99");
+
+        var plugins = box.Host(portable: true).Discover();
+        var used = Assert.Single(plugins, p => !p.IsDuplicate);
+        Assert.Equal((newer, PluginState.Incompatible), (used.Archive, used.State));
+        Assert.Same(used, Assert.Single(plugins, p => p.IsDuplicate).SupersededBy);
     }
 
     [Fact]

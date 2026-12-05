@@ -6,9 +6,9 @@
     <RootNamespace>UeBar.Sdk</RootNamespace>
     <!-- The SDK has its own version: major.minor = contract version (CoreApiVersion), independent
          of the app version. A test checks that they match. -->
-    <Version>1.8.0</Version>
-    <AssemblyVersion>1.8.0.0</AssemblyVersion>
-    <FileVersion>1.8.0.0</FileVersion>
+    <Version>1.9.0</Version>
+    <AssemblyVersion>1.9.0.0</AssemblyVersion>
+    <FileVersion>1.9.0.0</FileVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- CS1591: not every public member needs a doc comment -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -40,6 +40,9 @@
   </Target>
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
+    <!-- The public surface of this version (P3-3): a test keeps it up to date, the release compares it with an SDK
+         package of the same version that is already out – same version, same content. -->
+    <None Include="PublicApi.txt" Pack="true" PackagePath="\" />
     <!-- Build logic every plugin project gets with the package (plugin.json, PackPlugin) -->
     <None Include="build\UeBar.Sdk.props" Pack="true" PackagePath="build\" />
     <None Include="build\UeBar.Sdk.targets" Pack="true" PackagePath="build\" />

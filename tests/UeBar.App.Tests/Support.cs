@@ -91,6 +91,15 @@ internal static class TestClipboard
         Clipboard.SetDataObject(data, copy: true);
     }
 
+    /// <summary>P3-3: a picture on the clipboard (like a screenshot), marked the same way.</summary>
+    public static void SetPrivateImage(System.Windows.Media.Imaging.BitmapSource image)
+    {
+        var data = new DataObject();
+        data.SetImage(image);
+        Mark(data);
+        Clipboard.SetDataObject(data, copy: true);
+    }
+
     /// <summary>Puts the saved content back, marked as well (it was in the history already).</summary>
     public static void Restore(object? saved)
     {

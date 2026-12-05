@@ -324,8 +324,8 @@ public sealed class PluginHost
 
     /// <summary>
     /// P3-2: folders and plugin ZIPs next to the portable exe. A ZIP is unpacked into the plugin cache (or found there);
-    /// a broken one is listed as an error and skipped. If an ID is there more than once, the higher version is used,
-    /// with the same version the folder before the ZIP; the others are shown with a hint and logged.
+    /// a broken one is listed as an error and skipped. If an ID is there more than once, the higher version that also
+    /// loads is used (P3-3), with the same version the folder before the ZIP; the others are shown with a hint and logged.
     /// </summary>
     private void DiscoverPortable(List<PluginInfo> found)
     {
@@ -370,19 +370,40 @@ public sealed class PluginHost
             .ThenBy(c => c.Archive is null ? 0 : 1)
             .ThenBy(c => c.Archive ?? c.Directory, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        foreach (var (directory, archive, _) in ranked)
+        // P3-3: the newest version that also loads wins – a higher one that cannot load (e.g. it needs a newer
+        // interface) gives way to the next older one, and says why.
+        foreach (var group in ranked.GroupBy(c => c.Manifest?.Id ?? Path.GetFileName(c.Directory), StringComparer.OrdinalIgnoreCase))
         {
-            var plugin = Timed(directory, () => Inspect(directory, PluginOrigin.Portable, found));
-            plugin.Archive = archive;
-            var winner = found.FirstOrDefault(p => !p.IsDuplicate && p.Origin == PluginOrigin.Portable && string.Equals(p.Id, plugin.Id, StringComparison.OrdinalIgnoreCase));
-            if (plugin.IsDuplicate && winner is not null)
+            var copies = new List<PluginInfo>();
+            foreach (var (directory, archive, _) in group)
             {
-                plugin.SupersededBy = winner;
-                plugin.Problem = CoreText.T.Format("Plugin_PortableTwice", plugin.Manifest?.Version ?? "?", Source(plugin), winner.Manifest?.Version ?? "?", Source(winner));
-                _log.Info(null, $"Plugin '{plugin.Id}' is next to the exe more than once – using {winner.Manifest?.Version} ({Source(winner)}), ignoring {plugin.Manifest?.Version} ({Source(plugin)})");
+                var copy = Timed(directory, () => Inspect(directory, PluginOrigin.Portable, found));
+                copy.Archive = archive;
+                copies.Add(copy);
             }
 
-            found.Add(plugin);
+            var winner = copies.FirstOrDefault(p => !p.IsDuplicate && p.State is not (PluginState.Error or PluginState.Incompatible))
+                ?? copies.FirstOrDefault(p => !p.IsDuplicate);
+            foreach (var plugin in copies)
+            {
+                if (winner is not null && !ReferenceEquals(plugin, winner))
+                {
+                    var newerButBroken = plugin.State is PluginState.Error or PluginState.Incompatible && !plugin.IsDuplicate
+                        && ParseVersion(plugin.Manifest?.Version ?? "") > ParseVersion(winner.Manifest?.Version ?? "");
+                    var reason = plugin.Problem;
+                    plugin.IsDuplicate = true;
+                    plugin.SupersededBy = winner;
+                    plugin.State = plugin.State == PluginState.Incompatible ? PluginState.Incompatible : PluginState.Error;
+                    plugin.Problem = newerButBroken
+                        ? CoreText.T.Format("Plugin_PortableNewerFails", plugin.Manifest?.Version ?? "?", Source(plugin), reason ?? "", winner.Manifest?.Version ?? "?", Source(winner))
+                        : CoreText.T.Format("Plugin_PortableTwice", plugin.Manifest?.Version ?? "?", Source(plugin), winner.Manifest?.Version ?? "?", Source(winner));
+                    _log.Info(null, newerButBroken
+                        ? $"Plugin '{plugin.Id}': {plugin.Manifest?.Version} ({Source(plugin)}) does not load – using the older {winner.Manifest?.Version} ({Source(winner)})"
+                        : $"Plugin '{plugin.Id}' is next to the exe more than once – using {winner.Manifest?.Version} ({Source(winner)}), ignoring {plugin.Manifest?.Version} ({Source(plugin)})");
+                }
+
+                found.Add(plugin);
+            }
         }
 
         static string Source(PluginInfo p) => p.Archive is { } zip ? Path.GetFileName(zip) : Path.GetFileName(p.Directory) + Path.DirectorySeparatorChar;

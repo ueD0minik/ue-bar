@@ -19,6 +19,7 @@ namespace UeBar.Sdk;
 [JsonDerivedType(typeof(ValueDisplayElement), "valueDisplay")]
 [JsonDerivedType(typeof(MediaInfoElement), "mediaInfo")]
 [JsonDerivedType(typeof(IconGridElement), "iconGrid")]
+[JsonDerivedType(typeof(ChatElement), "chat")]
 public abstract class TileElement : ObservableModel
 {
     /// <summary>ID within the tile, so interactions can be assigned.</summary>

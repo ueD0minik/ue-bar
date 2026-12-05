@@ -114,6 +114,15 @@ internal sealed class ExtrasController
     /// <summary>Assist field clicked: the window may get the focus.</summary>
     public void BeginInput() => _bar.BeginInputHold();
 
+    /// <summary>P3-3: a chat in a tile lost the keyboard – the panel hides normally again (quick search keeps its own hold).</summary>
+    public void EndInput()
+    {
+        if (!_viewModel.IsQuickSearchOpen)
+        {
+            _bar.EndInputHold();
+        }
+    }
+
     public void OpenQuickSearch()
     {
         if (_viewModel.IsEditing || _viewModel.IsSetup || _viewModel.IsWelcome)

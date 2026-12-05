@@ -77,6 +77,7 @@ public partial class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        UeBar.App.Infrastructure.TextInputBehavior.Register(); // P3-3: pasted lines become one line in one-line fields
 
         var paths = AppPaths.Default;
 
@@ -205,9 +206,16 @@ public partial class App : Application
 
             // P3-1: content actions of the plugins – the list of actions, the answer windows and "Send marked text to …".
             var contentActions = new ContentActionService(_registry, _log) { UiLanguage = () => Loc.Culture.TwoLetterISOLanguageName };
-            _answers = new UeBar.App.ContentActions.ContentActionUi(Dispatcher, choicePopup, clipboard, paste, pinManager, _log);
+            _answers = new UeBar.App.ContentActions.ContentActionUi(Dispatcher, choicePopup, clipboard, paste, pinManager, _log)
+            {
+                Settings = settings,
+                ScreenAreaPicker = picker,
+            };
             contentActions.Ui = _answers;
             _registry.Host.ContentActions = contentActions;
+            UeBar.App.Bar.Views.ChatTiles.Service = contentActions; // P3-3: chats in tiles
+            UeBar.App.Bar.Views.ChatTiles.Host = _answers;
+            UeBar.App.Bar.Views.ChatTiles.Log = _log;
             var selection = new UeBar.App.ContentActions.SelectionAction(Dispatcher, contentActions, _clipboardWatcher, _log);
             selection.Bind(_hotkeys, general);
             _registry.Host.HotkeyTakeover = _keyboardHook;
@@ -308,6 +316,7 @@ public partial class App : Application
             _pins.Notice = Notice;
             window.EscapePressed += (_, _) => extras.OnEscape();
             window.Panel.AssistInputRequested += (_, _) => extras.BeginInput();
+            window.Panel.InputEnded += (_, _) => extras.EndInput();
             extras.QuickSearchOpened += (_, _) => window.Panel.FocusQuickSearch();
             _layout.ViewModel = viewModel;
             _layout.Bar = _bar;
@@ -748,6 +757,8 @@ public partial class App : Application
             .Add("bar", () =>
             {
                 _answers?.CloseAll(); // P3-1: answer windows forget their conversations
+                UeBar.App.Bar.Views.ChatTiles.Stop();
+                UeBar.App.Bar.Views.ChatTiles.Service?.DisposeEmbedded(); // P3-3: chats in tiles too
                 _pins?.Dispose();
                 _pins = null;
                 _hotkeys?.Dispose();

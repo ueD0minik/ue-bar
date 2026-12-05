@@ -180,6 +180,9 @@
   <data name="Plugin_ZipSkipped" xml:space="preserve">
     <value>Die Plugin-ZIP „{0}“ neben der exe wird übersprungen: {1}</value>
   </data>
+  <data name="Plugin_PortableNewerFails" xml:space="preserve">
+    <value>Neben der exe liegt dieses Plugin mehrfach. Version {0} ({1}) lädt nicht: {2} Verwendet wird die neueste Version, die lädt: {3} ({4}).</value>
+  </data>
   <data name="Plugin_PortableTwice" xml:space="preserve">
     <value>Neben der exe liegt dieses Plugin mehrfach. Verwendet wird die höhere Version {2} ({3}), diese Kopie {0} ({1}) wird ignoriert.</value>
   </data>

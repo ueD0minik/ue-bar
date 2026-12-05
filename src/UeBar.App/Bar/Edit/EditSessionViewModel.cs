@@ -138,6 +138,9 @@ internal sealed class EditSessionViewModel : ObservableObject
         DoneCommand = new RelayCommand(() => Finished?.Invoke(this, true));
         CancelCommand = new RelayCommand(() => Finished?.Invoke(this, false));
         AddTabCommand = new RelayCommand(AddTab);
+        AddEmptyTabCommand = new RelayCommand(() => AddTabFrom(null));
+        AddTemplateTabCommand = new RelayCommand<TabTemplateChoice>(c => { if (c is not null) AddTabFrom(c.Entry); });
+        CancelTabChoiceCommand = new RelayCommand(() => IsChoosingTab = false);
         MoveTabLeftCommand = new RelayCommand(() => MoveTab(-1));
         MoveTabRightCommand = new RelayCommand(() => MoveTab(+1));
         DeleteTabCommand = new RelayCommand(DeleteTab);
@@ -253,6 +256,22 @@ internal sealed class EditSessionViewModel : ObservableObject
     public RelayCommand CancelCommand { get; }
 
     public RelayCommand AddTabCommand { get; }
+
+    /// <summary>P3-3: "New tab" with tab templates of plugins – an empty tab or a template.</summary>
+    public RelayCommand AddEmptyTabCommand { get; }
+
+    public RelayCommand<TabTemplateChoice> AddTemplateTabCommand { get; }
+
+    public RelayCommand CancelTabChoiceCommand { get; }
+
+    /// <summary>P3-3: the list "empty tab / templates" is open.</summary>
+    public bool IsChoosingTab
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    public ObservableCollection<TabTemplateChoice> TabTemplateChoices { get; } = [];
 
     public RelayCommand MoveTabLeftCommand { get; }
 
@@ -649,8 +668,35 @@ internal sealed class EditSessionViewModel : ObservableObject
 
     private void AddTab()
     {
+        // P3-3: with tab templates of plugins first the choice "empty tab" or a template.
+        var templates = TabTemplates.Collect(_registry);
+        if (templates.Count == 0)
+        {
+            AddTabFrom(null);
+            return;
+        }
+
+        TabTemplateChoices.Clear();
+        foreach (var entry in templates)
+        {
+            TabTemplateChoices.Add(new TabTemplateChoice(entry));
+        }
+
+        IsChoosingTab = !IsChoosingTab;
+    }
+
+    private void AddTabFrom(TabTemplateEntry? template)
+    {
+        IsChoosingTab = false;
         var index = SelectedTabId is null ? (int?)null : Editor.Tabs.ToList().FindIndex(t => t.Tab.Id == SelectedTabId) + 1;
-        var id = Editor.AddTab(UeBar.Core.Localization.CoreText.T["Layout_NewTab"], "Star", TabOrigin.Base, index);
+        var id = template is null
+            ? Editor.AddTab(UeBar.Core.Localization.CoreText.T["Layout_NewTab"], "Star", TabOrigin.Base, index)
+            : TabTemplates.Add(Editor, template, TabOrigin.Base, index);
+        if (template is not null)
+        {
+            _log.Info(template.ModuleId, $"Edit: tab template {template.Template.Id} added ({template.Template.Tiles.Count} tiles)");
+        }
+
         SelectedTabId = id;
     }
 
@@ -906,4 +952,16 @@ internal sealed class EditSessionViewModel : ObservableObject
         && list.Sources.HasFlag(TileItemSources.Drop) && !list.IsFull;
 
     private static string Key(TileConfig config) => UeBarJson.Serialize(config);
+}
+
+/// <summary>P3-3: a tab template in the list of "New tab".</summary>
+internal sealed class TabTemplateChoice(TabTemplateEntry entry)
+{
+    public TabTemplateEntry Entry { get; } = entry;
+
+    public string Name => Entry.Template.Name;
+
+    public string? Icon => Entry.Template.Icon;
+
+    public string Detail => Entry.Template.Description is { Length: > 0 } d ? $"{d} · {Entry.ModuleName}" : Entry.ModuleName;
 }

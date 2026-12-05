@@ -300,7 +300,7 @@ public sealed class PickerTests
             Assert.True(plugin.State == PluginState.Loaded, $"{plugin.State}: {plugin.Problem}");
             Assert.Equal(ClipboardModule.ModuleId, plugin.Module!.Id);
             Assert.Equal("Zwischenablage", plugin.Manifest!.DisplayName(CultureInfo.GetCultureInfo("de-DE")));
-            Assert.Equal(new Version(1, 8), plugin.Manifest.SdkVersion);
+            Assert.Equal(CoreApiVersion.Version, plugin.Manifest.SdkVersion); // bundled plugins carry the current interface
             Assert.Contains("cb leeren", ((IQuickCommandProvider)plugin.Module).QuickCommands[0].Description, StringComparison.Ordinal); // own satellite assembly
             Assert.IsAssignableFrom<ITrayMenuProvider>(plugin.Module);
             Assert.IsAssignableFrom<IHotkeyHandler>(plugin.Module);
