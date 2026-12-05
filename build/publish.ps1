@@ -39,11 +39,18 @@ if (-not $iscc) {
 
 if (-not $SkipTests) {
     Write-Host "Tests …" -ForegroundColor Cyan
-    # On the GitHub runner: without the tests that need a real desktop with a GPU (LocalDesktop) and the manual ones –
-    # they run in the full local run. Locally everything runs.
-    $filter = if ($env:GITHUB_ACTIONS -eq "true") { @("--filter", "Category!=LocalDesktop&Category!=Manual") } else { @() }
-    dotnet test (Join-Path $app "UeBar.sln") -c Release --nologo -v q --logger "trx;LogFileName=results.trx" @filter
-    if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+    # On GitHub exactly the tests of the Build workflow, through the same script and filters (test.ps1 -Ci); locally
+    # everything, including the tests that need a real desktop with a GPU (LocalDesktop).
+    $tests = Join-Path $PSScriptRoot "test.ps1"
+    if ($env:GITHUB_ACTIONS -eq "true") {
+        powershell -NoProfile -ExecutionPolicy Bypass -File $tests -Ci -Trx results
+        if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+        powershell -NoProfile -ExecutionPolicy Bypass -File $tests -Ci -Desktop -NoBuild -Trx desktop
+        if ($LASTEXITCODE -ne 0) { throw "Desktop tests failed" }
+    } else {
+        powershell -NoProfile -ExecutionPolicy Bypass -File $tests -Full -Release
+        if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+    }
 }
 
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }

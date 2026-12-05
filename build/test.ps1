@@ -10,22 +10,32 @@
 #   ... -Detailed                                         every test with its result (long)
 #   ... -Release                                          Release build (as the CI)
 #   ... -NoBuild                                          without building first (right after a build)
-param([switch]$Full, [switch]$Desktop, [switch]$Detailed, [switch]$Release, [switch]$NoBuild, [string]$Project, [string]$Filter)
+#   powershell -File app/build/test.ps1 -Ci              exactly what the CI runs (Release): without Desktop, LocalDesktop, Manual
+#   powershell -File app/build/test.ps1 -Ci -Desktop     exactly what the CI runs in its Desktop step (Category=Desktop)
+#   ... -Trx <name>                                       also write TestResults/<name>.trx (the workflows upload it)
+# The Build workflow and the Release build (publish.ps1 on GitHub) both call -Ci and -Ci -Desktop – one place for the
+# filters, so a release never runs other tests than the green build before it (P3-1-Fix 2).
+param([switch]$Full, [switch]$Desktop, [switch]$Detailed, [switch]$Release, [switch]$NoBuild, [switch]$Ci, [string]$Project, [string]$Filter, [string]$Trx)
 $ErrorActionPreference = "Stop"
 $app = Split-Path -Parent $PSScriptRoot
+# The CI Desktop step: only the WPF app has Desktop tests.
+if ($Ci -and $Desktop -and -not $Project) { $Project = "tests/UeBar.App.Tests" }
 $target = if ($Project) { Join-Path $app $Project } else { Join-Path $app "UeBar.sln" }
-$config = if ($Release) { "Release" } else { "Debug" }
+$config = if ($Release -or $Ci) { "Release" } else { "Debug" }
 
 $filters = @()
-if ($Desktop) { $filters += "Category=Desktop|Category=LocalDesktop" }
+if ($Ci -and $Desktop) { $filters += "Category=Desktop" }
+elseif ($Ci) { $filters += "Category!=Desktop&Category!=LocalDesktop&Category!=Manual" }
+elseif ($Desktop) { $filters += "Category=Desktop|Category=LocalDesktop" }
 elseif (-not $Full) { $filters += "Category!=Slow&Category!=Desktop&Category!=LocalDesktop" }
 if ($Filter) { $filters += "($Filter)" }
 $arguments = @("test", $target, "-c", $config, "--nologo", "-v", "q")
 if ($filters.Count -gt 0) { $arguments += @("--filter", ($filters -join "&")) }
 if ($Detailed) { $arguments += @("--logger", "console;verbosity=normal") }
 if ($NoBuild) { $arguments += "--no-build" }
+if ($Trx) { $arguments += @("--logger", "trx;LogFileName=$Trx.trx") }
 
-$kind = if ($Desktop) { "Desktop" } elseif ($Full) { "full" } else { "fast" }
+$kind = if ($Ci -and $Desktop) { "CI Desktop" } elseif ($Ci) { "CI" } elseif ($Desktop) { "Desktop" } elseif ($Full) { "full" } else { "fast" }
 Write-Host "Tests ($kind, $config): $(if ($Project) { $Project } else { 'all projects' })" -ForegroundColor Cyan
 $clock = [Diagnostics.Stopwatch]::StartNew()
 $output = & dotnet @arguments 2>&1

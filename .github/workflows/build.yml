@@ -2,6 +2,7 @@
 # Copyright (C) 2026 Dominik Poschinger
 # Build and test on every push and pull request – all tests, the Desktop ones (real windows, the real clipboard)
 # in a step of their own, so a red run says at once which part it is. A version tag is set only after this is green.
+# The tests start through build/test.ps1 -Ci – the Release build (publish.ps1) calls exactly the same.
 name: Build
 
 on:
@@ -26,10 +27,10 @@ jobs:
         run: dotnet build --configuration Release
 
       - name: Test (without Desktop)
-        run: dotnet test --configuration Release --no-build --filter "Category!=Desktop&Category!=LocalDesktop&Category!=Manual" --logger "trx;LogFileName=results.trx"
+        run: powershell -File build/test.ps1 -Ci -NoBuild -Trx results
 
       - name: Test (Desktop)
-        run: dotnet test tests/UeBar.App.Tests --configuration Release --no-build --filter "Category=Desktop" --logger "trx;LogFileName=desktop.trx"
+        run: powershell -File build/test.ps1 -Ci -Desktop -NoBuild -Trx desktop
 
       - name: Upload test results
         if: always()

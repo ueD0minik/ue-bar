@@ -46,6 +46,28 @@ public sealed class RepositoryTests
         Assert.True(dialog.IndexOf("MessageBox.Show", StringComparison.Ordinal) > dialog.IndexOf("class EarlyMessage", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// P3-1-Fix 2: the release of 1.8.1 ran other tests than the green build before it and failed. Both workflows start
+    /// the tests through <c>build/test.ps1 -Ci</c> (one place for the filters) and never call <c>dotnet test</c> themselves.
+    /// </summary>
+    [Fact]
+    public void Build_and_release_start_the_tests_the_same_way()
+    {
+        string Read(string path) => File.ReadAllText(Path.Combine(SourceTree.AppRoot, path));
+        var build = Read(Path.Combine(".github", "workflows", "build.yml"));
+        var publish = Read(Path.Combine("build", "publish.ps1"));
+
+        foreach (var (name, text) in new[] { ("build.yml", build), ("publish.ps1", publish) })
+        {
+            Assert.False(Regex.IsMatch(text, @"dotnet\s+test\b"), $"{name} calls dotnet test itself");
+            Assert.False(text.Contains("--filter", StringComparison.Ordinal), $"{name} has an own test filter");
+        }
+        Assert.Matches(@"test\.ps1 -Ci -NoBuild", build);
+        Assert.Matches(@"test\.ps1 -Ci -Desktop -NoBuild", build);
+        Assert.Matches(@"\$tests -Ci -Trx", publish);
+        Assert.Matches(@"\$tests -Ci -Desktop -NoBuild", publish);
+    }
+
     [Fact]
     public void License_file_is_the_gpl_3()
     {

@@ -26,6 +26,12 @@ Bug fix; plugin interface unchanged (1.8).
   they run in the full local run (`build/test.ps1 -Full` or `-Desktop`), not in the CI; a recorder error is a test
   failure, never a crash of the test host.
 
+### Build
+- The Build workflow and the release build (`build/publish.ps1` on GitHub) start the tests the same way:
+  `build/test.ps1 -Ci` and `build/test.ps1 -Ci -Desktop` – one place for the filters. The first release run of 1.8.1
+  ran the `LocalDesktop` tests on the runner and failed although the build before it was green; a repository test now
+  checks that neither workflow calls `dotnet test` or sets a filter of its own.
+
 
 ## 1.8.0 – Pin actions fixed, out of the window lists, own window name, isolated tests
 
