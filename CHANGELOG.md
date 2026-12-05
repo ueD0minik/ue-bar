@@ -22,6 +22,9 @@ Bug fix; plugin interface unchanged (1.8).
   on while a recorder keeps grabbing the window → still answering and drawing (~120 frames per second).
 - Switching on and off five times with visible and hidden windows: same count, style and affinity right; the timing
   rule. 939 tests.
+- The two recording tests are category `LocalDesktop`: the GitHub runner refuses a Windows.Graphics.Capture session, so
+  they run in the full local run (`build/test.ps1 -Full` or `-Desktop`), not in the CI; a recorder error is a test
+  failure, never a crash of the test host.
 
 
 ## 1.8.0 – Pin actions fixed, out of the window lists, own window name, isolated tests

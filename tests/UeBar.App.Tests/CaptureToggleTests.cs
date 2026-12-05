@@ -22,8 +22,9 @@ namespace UeBar.App.Tests;
 /// P3-1-Fix 2: "hide from screen captures" switched while the window is being recorded (a running Windows.Graphics.Capture
 /// session with the cursor, as OBS's window capture does it). Afterwards the window must still draw itself, answer the
 /// mouse at once, and every switch must reach every window.
+/// Category "LocalDesktop": a Windows.Graphics.Capture session needs a real desktop with a GPU – the GitHub runner refuses
+/// it ("the parameter is incorrect"), so these run in the full local run, not in the CI.
 /// </summary>
-[Trait("Category", "Desktop")]
 public sealed class CaptureToggleTests(ITestOutputHelper output)
 {
     private PinActionAndIconTests.ListLog Log { get; } = new();
@@ -33,6 +34,7 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
     private const int WmMouseMove = 0x0200;
 
     [Fact]
+    [Trait("Category", "LocalDesktop")]
     public void Switching_while_recorded_keeps_the_window_drawing_and_answering_the_mouse()
     {
         var setup = Wpf.Run(() =>
@@ -63,7 +65,7 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
         using var stop = new CancellationTokenSource();
         var frames = 0;
         var lastCenter = 0u;
-        var recorder = new Thread(() => GraphicsCapture.Watch(setup.Hwnd, cursor: true, stop.Token, pixels =>
+        var recorder = new Thread(() => Safely(() => GraphicsCapture.Watch(setup.Hwnd, cursor: true, stop.Token, pixels =>
         {
             if (pixels is { } p)
             {
@@ -73,12 +75,12 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
             }
 
             return true;
-        }))
+        })))
         { IsBackground = true };
         recorder.Start();
         try
         {
-            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref frames) > 0, 5000), "the recording runs"); // frames come when something changes
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref frames) > 0, 5000), $"the recording runs ({_recorderError?.Message})"); // frames come when something changes
             var before = Measure(setup.Hwnd);
             var drawnBefore = Draws(setup.surface, Colors.OliveDrab, () => Volatile.Read(ref lastCenter));
 
@@ -124,6 +126,21 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A recorder thread never ends the test process – its error becomes a test failure.</summary>
+    private void Safely(Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception ex)
+        {
+            _recorderError = ex;
+        }
+    }
+
+    private Exception? _recorderError;
+
     /// <summary>Average time the window's thread needs for hit test, cursor and mouse move – what every mouse move sends.</summary>
     private static double Measure(IntPtr hwnd)
     {
@@ -162,6 +179,7 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
     private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     [Fact]
+    [Trait("Category", "LocalDesktop")]
     public void Quick_switching_that_ends_on_keeps_the_window_answering_and_drawing_while_a_recorder_keeps_retrying()
     {
         var setup = Wpf.Run(() =>
@@ -180,7 +198,7 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
 
         using var stop = new CancellationTokenSource();
         var sessions = 0;
-        var recorder = new Thread(() =>
+        var recorder = new Thread(() => Safely(() =>
         {
             // Like a recorder that loses the window and grabs it again and again.
             while (!stop.IsCancellationRequested)
@@ -189,11 +207,12 @@ public sealed class CaptureToggleTests(ITestOutputHelper output)
                 GraphicsCapture.Watch(setup.Hwnd, cursor: true, once.Token, _ => true);
                 Interlocked.Increment(ref sessions);
             }
-        }) { IsBackground = true };
+        })) { IsBackground = true };
         recorder.Start();
         try
         {
             Thread.Sleep(500);
+            Assert.True(_recorderError is null, $"the recorder runs: {_recorderError?.Message}");
             var before = Measure(setup.Hwnd);
             var renders = Wpf.Run(() =>
             {

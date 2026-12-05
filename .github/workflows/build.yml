@@ -26,7 +26,7 @@ jobs:
         run: dotnet build --configuration Release
 
       - name: Test (without Desktop)
-        run: dotnet test --configuration Release --no-build --filter "Category!=Desktop" --logger "trx;LogFileName=results.trx"
+        run: dotnet test --configuration Release --no-build --filter "Category!=Desktop&Category!=LocalDesktop&Category!=Manual" --logger "trx;LogFileName=results.trx"
 
       - name: Test (Desktop)
         run: dotnet test tests/UeBar.App.Tests --configuration Release --no-build --filter "Category=Desktop" --logger "trx;LogFileName=desktop.trx"

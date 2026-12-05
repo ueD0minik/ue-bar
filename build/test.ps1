@@ -3,7 +3,8 @@
 # Tests with short output (P3-1): a summary per test project and only the failed tests with their messages.
 #   powershell -File app/build/test.ps1                  fast: without the categories Slow and Desktop
 #   powershell -File app/build/test.ps1 -Full            everything (before every commit, tag and push)
-#   powershell -File app/build/test.ps1 -Desktop         only the Desktop tests (real windows, real clipboard)
+#   powershell -File app/build/test.ps1 -Desktop         only the Desktop and LocalDesktop tests (real windows, real clipboard;
+#                                                        LocalDesktop = needs a real desktop with a GPU, never in the CI)
 #   ... -Project plugins/Clipboard/tests                 only one test project (fast, or with -Full)
 #   ... -Filter "FullyQualifiedName~Pin"                 an own filter on top
 #   ... -Detailed                                         every test with its result (long)
@@ -16,8 +17,8 @@ $target = if ($Project) { Join-Path $app $Project } else { Join-Path $app "UeBar
 $config = if ($Release) { "Release" } else { "Debug" }
 
 $filters = @()
-if ($Desktop) { $filters += "Category=Desktop" }
-elseif (-not $Full) { $filters += "Category!=Slow&Category!=Desktop" }
+if ($Desktop) { $filters += "Category=Desktop|Category=LocalDesktop" }
+elseif (-not $Full) { $filters += "Category!=Slow&Category!=Desktop&Category!=LocalDesktop" }
 if ($Filter) { $filters += "($Filter)" }
 $arguments = @("test", $target, "-c", $config, "--nologo", "-v", "q")
 if ($filters.Count -gt 0) { $arguments += @("--filter", ($filters -join "&")) }
