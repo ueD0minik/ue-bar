@@ -39,7 +39,10 @@ if (-not $iscc) {
 
 if (-not $SkipTests) {
     Write-Host "Tests …" -ForegroundColor Cyan
-    dotnet test (Join-Path $app "UeBar.sln") -c Release --nologo -v q --logger "trx;LogFileName=results.trx"
+    # On the GitHub runner: without the tests that need a real desktop with a GPU (LocalDesktop) and the manual ones –
+    # they run in the full local run. Locally everything runs.
+    $filter = if ($env:GITHUB_ACTIONS -eq "true") { @("--filter", "Category!=LocalDesktop&Category!=Manual") } else { @() }
+    dotnet test (Join-Path $app "UeBar.sln") -c Release --nologo -v q --logger "trx;LogFileName=results.trx" @filter
     if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 }
 
