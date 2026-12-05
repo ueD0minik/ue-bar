@@ -114,7 +114,7 @@ foreach ($plugin in @("samples/HelloPlugin/HelloPlugin.csproj", "plugins/Dummy/s
     foreach ($zip in Get-ChildItem $packDir -Filter *.zip) {
         # Since SDK 1.9 PackPlugin puts the plugin folder itself into the ZIP (<id>/plugin.json …) – checked, then taken as it is.
         $archive = [IO.Compression.ZipFile]::OpenRead($zip.FullName)
-        try { $manifests = @($archive.Entries | Where-Object { $_.FullName -match '^[^/\]+/plugin\.json$' }) } finally { $archive.Dispose() }
+        try { $manifests = @($archive.Entries | Where-Object { $_.FullName -match '^[^/]+/plugin[.]json$' -and $_.FullName -notmatch '[\x5C]' }) } finally { $archive.Dispose() }
         if ($manifests.Count -ne 1) { throw "$($zip.Name): expected exactly one folder with plugin.json in the ZIP" }
         $target = Join-Path $dist ("ueBar-plugin-" + $zip.Name)
         Copy-Item $zip.FullName $target -Force
