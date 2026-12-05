@@ -895,6 +895,27 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   <data name="Plugins_Detail_Folder" xml:space="preserve">
     <value>Folder</value>
   </data>
+  <data name="Plugins_Source" xml:space="preserve">
+    <value>Source: {0}</value>
+  </data>
+  <data name="Plugins_Source_Bundled" xml:space="preserve">
+    <value>bundled</value>
+  </data>
+  <data name="Plugins_Source_Installed" xml:space="preserve">
+    <value>installed</value>
+  </data>
+  <data name="Plugins_Source_PortableFolder" xml:space="preserve">
+    <value>next to the exe (folder)</value>
+  </data>
+  <data name="Plugins_Source_PortableZip" xml:space="preserve">
+    <value>next to the exe (ZIP)</value>
+  </data>
+  <data name="Plugins_Detail_Zip" xml:space="preserve">
+    <value>ZIP</value>
+  </data>
+  <data name="Plugins_Detail_Cache" xml:space="preserve">
+    <value>Cache</value>
+  </data>
   <data name="Plugins_Detail_Homepage" xml:space="preserve">
     <value>Website</value>
   </data>
@@ -1488,12 +1509,6 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   </data>
   <data name="Pin_Actions" xml:space="preserve">
     <value>Actions</value>
-  </data>
-  <data name="Plugins_Detail_Origin" xml:space="preserve">
-    <value>Origin</value>
-  </data>
-  <data name="Plugins_Detail_Portable" xml:space="preserve">
-    <value>Next to the portable exe – used from there, not installed</value>
   </data>
   <data name="Response_Quote" xml:space="preserve">
     <value>“{0}”</value>

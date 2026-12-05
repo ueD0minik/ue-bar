@@ -20,7 +20,8 @@ public enum PluginOrigin
 
     /// <summary>
     /// P3-1: next to the portable exe (<c>&lt;exe folder&gt;\plugins</c>, e.g. on a USB stick) – used where it is, never
-    /// copied, never removed by the app, never trusted as bundled: confirmed like any added plugin.
+    /// copied, never removed by the app, never trusted as bundled: confirmed like any added plugin. P3-2: a folder or a
+    /// plugin ZIP lying there (<see cref="PluginInfo.Archive"/>, unpacked into the plugin cache).
     /// </summary>
     Portable,
 }
@@ -66,6 +67,12 @@ public sealed class PluginInfo
 
     public PluginOrigin Origin { get; }
 
+    /// <summary>
+    /// P3-2: the plugin ZIP next to the portable exe this plugin comes from (<see cref="Directory"/> is then its folder in
+    /// the plugin cache); null for a plugin folder.
+    /// </summary>
+    public string? Archive { get; internal set; }
+
     /// <summary>null if plugin.json is missing or unreadable.</summary>
     public PluginManifest? Manifest { get; internal set; }
 
@@ -85,6 +92,12 @@ public sealed class PluginInfo
 
     /// <summary>Another plugin with the same ID was found first; this one is ignored.</summary>
     public bool IsDuplicate { get; internal set; }
+
+    /// <summary>
+    /// P3-2: the same plugin is next to the portable exe more than once and this copy lost (lower version, or the same
+    /// version as a ZIP next to a folder) – not an error, only a hint. Null otherwise.
+    /// </summary>
+    public PluginInfo? SupersededBy { get; internal set; }
 
     /// <summary>Saved on/off setting (a plugin without one is on).</summary>
     public bool IsEnabled { get; internal set; } = true;
@@ -113,6 +126,12 @@ public sealed class PluginHostOptions
 
     /// <summary>P3-1: plugins next to the portable exe (read only, may be write-protected); null = none.</summary>
     public string? PortableDirectory { get; init; }
+
+    /// <summary>
+    /// P3-2: where plugin ZIPs next to the portable exe are unpacked (<c>%LOCALAPPDATA%\ueBar\plugin-cache</c>); null = ZIPs
+    /// there are ignored. Folders in it that no ZIP matches any more are removed by <see cref="PluginHost.Discover"/>.
+    /// </summary>
+    public string? PortableCacheDirectory { get; init; }
 
     /// <summary>Contract version of this app.</summary>
     public Version ApiVersion { get; init; } = CoreApiVersion.Version;
@@ -268,15 +287,8 @@ public sealed class PluginHost
             found.Add(Timed(directory, () => Inspect(directory, PluginOrigin.Bundled, found)));
         }
 
-        // P3-1: plugins next to the portable exe – after the bundled ones, before the user's.
-        if (_options.PortableDirectory is { Length: > 0 } portableRoot)
-        {
-            var portable = Step(null, "portable plugin folders listed", () => Folders(portableRoot).OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList());
-            foreach (var directory in portable)
-            {
-                found.Add(Timed(directory, () => Inspect(directory, PluginOrigin.Portable, found)));
-            }
-        }
+        // P3-1: plugins next to the portable exe – after the bundled ones, before the user's. P3-2: folders and ZIPs.
+        DiscoverPortable(found);
 
         var installed = Step(null, "user plugin folders listed", () => Folders(_options.UserDirectory).OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList());
         foreach (var directory in installed)
@@ -294,7 +306,9 @@ public sealed class PluginHost
         foreach (var plugin in found)
         {
             var version = plugin.Manifest is { } m ? $" {m.Version} (API {m.SdkVersionText})" : "";
-            var line = $"Plugin '{plugin.Id}'{version}, {plugin.Origin.ToString().ToLowerInvariant()}: {plugin.State}{(plugin.Problem is null ? "" : " – " + plugin.Problem)} [{plugin.Directory}]";
+            var origin = plugin.Archive is null ? plugin.Origin.ToString().ToLowerInvariant() : "portable zip";
+            var where = plugin.Archive is { } zip && !string.Equals(zip, plugin.Directory, StringComparison.OrdinalIgnoreCase) ? $"{zip} → {plugin.Directory}" : plugin.Directory;
+            var line = $"Plugin '{plugin.Id}'{version}, {origin}: {plugin.State}{(plugin.Problem is null ? "" : " – " + plugin.Problem)} [{where}]";
             if (plugin.State is PluginState.Error or PluginState.Incompatible)
             {
                 _log.Warn(null, line);
@@ -306,6 +320,98 @@ public sealed class PluginHost
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// P3-2: folders and plugin ZIPs next to the portable exe. A ZIP is unpacked into the plugin cache (or found there);
+    /// a broken one is listed as an error and skipped. If an ID is there more than once, the higher version is used,
+    /// with the same version the folder before the ZIP; the others are shown with a hint and logged.
+    /// </summary>
+    private void DiscoverPortable(List<PluginInfo> found)
+    {
+        var candidates = new List<(string Directory, string? Archive)>();
+        if (_options.PortableDirectory is { Length: > 0 } root)
+        {
+            var folders = Step(null, "portable plugin folders listed", () => Folders(root).OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase).ToList());
+            candidates.AddRange(folders.Select(d => (d, (string?)null)));
+            if (_options.PortableCacheDirectory is { Length: > 0 })
+            {
+                foreach (var zip in Step(null, "portable plugin ZIPs listed", () => PortablePluginArchives.Find(root)))
+                {
+                    var result = Step(Path.GetFileName(zip), "ZIP unpacked or found in the cache", () => PortableArchives!.Prepare(zip));
+                    if (result.Directory is { } directory)
+                    {
+                        candidates.Add((directory, zip));
+                    }
+                    else
+                    {
+                        found.Add(new PluginInfo(Path.GetFileNameWithoutExtension(zip).ToLowerInvariant(), zip, PluginOrigin.Portable)
+                        {
+                            Archive = zip,
+                            Problem = CoreText.T.Format("Plugin_ZipSkipped", Path.GetFileName(zip), result.Problem),
+                            State = PluginState.Error,
+                        });
+                    }
+                }
+            }
+        }
+
+        // Clean up even without a plugins folder: then no cached ZIP is needed any more.
+        if (PortableArchives is { } archives)
+        {
+            Step(null, "plugin cache cleaned up", () => archives.CleanUp(candidates.Where(c => c.Archive is not null).Select(c => c.Directory)));
+        }
+
+        // Who wins an ID: higher version, then folder before ZIP, then by name.
+        var ranked = candidates
+            .Select(c => (c.Directory, c.Archive, Manifest: TryManifest(c.Directory)))
+            .OrderBy(c => c.Manifest?.Id ?? Path.GetFileName(c.Directory), StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(c => c.Manifest is { } m ? ParseVersion(m.Version) : new Version(0, 0))
+            .ThenBy(c => c.Archive is null ? 0 : 1)
+            .ThenBy(c => c.Archive ?? c.Directory, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        foreach (var (directory, archive, _) in ranked)
+        {
+            var plugin = Timed(directory, () => Inspect(directory, PluginOrigin.Portable, found));
+            plugin.Archive = archive;
+            var winner = found.FirstOrDefault(p => !p.IsDuplicate && p.Origin == PluginOrigin.Portable && string.Equals(p.Id, plugin.Id, StringComparison.OrdinalIgnoreCase));
+            if (plugin.IsDuplicate && winner is not null)
+            {
+                plugin.SupersededBy = winner;
+                plugin.Problem = CoreText.T.Format("Plugin_PortableTwice", plugin.Manifest?.Version ?? "?", Source(plugin), winner.Manifest?.Version ?? "?", Source(winner));
+                _log.Info(null, $"Plugin '{plugin.Id}' is next to the exe more than once – using {winner.Manifest?.Version} ({Source(winner)}), ignoring {plugin.Manifest?.Version} ({Source(plugin)})");
+            }
+
+            found.Add(plugin);
+        }
+
+        static string Source(PluginInfo p) => p.Archive is { } zip ? Path.GetFileName(zip) : Path.GetFileName(p.Directory) + Path.DirectorySeparatorChar;
+    }
+
+    private PortablePluginArchives? _archives;
+
+    /// <summary>The plugin cache for ZIPs next to the portable exe; null when the app has none.</summary>
+    public PortablePluginArchives? PortableArchives => _options.PortableCacheDirectory is { Length: > 0 } cache
+        ? _archives ??= new PortablePluginArchives(cache, _log)
+        : null;
+
+    private static PluginManifest? TryManifest(string directory)
+    {
+        try
+        {
+            return PluginManifest.Load(directory);
+        }
+        catch (PluginException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>"1.2.3" (a "-beta" or "+build" part is ignored); unreadable = 0.0.</summary>
+    internal static Version ParseVersion(string text)
+    {
+        var plain = text.Split('-', '+')[0].Trim();
+        return Version.TryParse(plain, out var version) ? version : new Version(0, 0);
     }
 
     /// <summary>The user's answer for a plugin in <see cref="PluginState.NeedsApproval"/> (remembered with the checksum).</summary>

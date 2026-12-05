@@ -23,15 +23,17 @@ internal static class PluginStartup
 
     public static PluginHost CreateHost(AppPaths paths, SettingsService settings, IUeLogger log)
     {
-        var (directory, list) = LocateBundled(log, out var portable);
+        var (directory, list) = LocateBundled(log, out var portable, out var isPortable);
         var options = new PluginHostOptions
         {
             BundledDirectory = directory,
             BundledList = list,
             UserDirectory = paths.Plugins,
 
-            // P3-1: the portable exe also takes plugins from plugins\ next to it (unpacked ZIPs, e.g. on a stick).
+            // P3-1: the portable exe also takes plugins from plugins\ next to it (e.g. on a stick). P3-2: folders and plugin
+            // ZIPs; a ZIP is unpacked into %LOCALAPPDATA%\ueBar\plugin-cache (also with a write-protected stick).
             PortableDirectory = portable,
+            PortableCacheDirectory = isPortable ? Path.Combine(UeBar.Core.AppPaths.LocalRoot, "plugin-cache") : null,
 
             // P2-5-Fix 1: checksums of unchanged files (path, size, times) from the last start.
             HashCache = new PluginHashCache(Path.Combine(paths.Root, "plugin-hashes.json"), log),
@@ -39,11 +41,12 @@ internal static class PluginStartup
         return new PluginHost(options, settings, new PluginTrustStore(paths.PluginTrustFile, log), log);
     }
 
-    private static (string? Directory, BundledPluginList List) LocateBundled(IUeLogger log, out string? portable)
+    private static (string? Directory, BundledPluginList List) LocateBundled(IUeLogger log, out string? portable, out bool isPortable)
     {
         portable = null;
         var assembly = typeof(PluginStartup).Assembly;
-        if (assembly.GetManifestResourceInfo(EmbeddedPlugins) is not null)
+        isPortable = assembly.GetManifestResourceInfo(EmbeddedPlugins) is not null;
+        if (isPortable)
         {
             portable = PortablePluginFolder(Environment.ProcessPath);
             try

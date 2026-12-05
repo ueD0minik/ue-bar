@@ -71,6 +71,14 @@ internal sealed partial class SettingsWindow
         page.Children.Add(Hint(Loc.Get("Plugins_Hint")));
     }
 
+    /// <summary>P3-2: "bundled", "installed", "next to the exe (folder)" or "next to the exe (ZIP)".</summary>
+    private static string SourceText(PluginInfo plugin) => plugin.Origin switch
+    {
+        PluginOrigin.Bundled => Loc.Get("Plugins_Source_Bundled"),
+        PluginOrigin.Installed => Loc.Get("Plugins_Source_Installed"),
+        _ => Loc.Get(plugin.Archive is null ? "Plugins_Source_PortableFolder" : "Plugins_Source_PortableZip"),
+    };
+
     private static TextBlock Section(string text) => new()
     {
         Text = text,
@@ -115,6 +123,8 @@ internal sealed partial class SettingsWindow
                 manifest.License.Length > 0 ? manifest.License : Loc.Get("Plugins_NoLicense")), 4));
         }
 
+        // P3-2: where every plugin comes from.
+        info.Children.Add(Hint(Loc.F("Plugins_Source", SourceText(plugin)), 4));
         info.Children.Add(Hint(StatusText(plugin, module, loaded, enabledNow), 4));
         if (PendingText(plugin, loaded, enabledNow) is { } pending)
         {
@@ -140,10 +150,17 @@ internal sealed partial class SettingsWindow
             }
         }
 
-        details.Children.Add(DetailLine(Loc.Get("Plugins_Detail_Folder"), plugin.Directory));
-        if (plugin.Origin == PluginOrigin.Portable)
+        if (plugin.Archive is { } archive)
         {
-            details.Children.Add(DetailLine(Loc.Get("Plugins_Detail_Origin"), Loc.Get("Plugins_Detail_Portable")));
+            details.Children.Add(DetailLine(Loc.Get("Plugins_Detail_Zip"), archive));
+            if (!string.Equals(archive, plugin.Directory, StringComparison.OrdinalIgnoreCase))
+            {
+                details.Children.Add(DetailLine(Loc.Get("Plugins_Detail_Cache"), plugin.Directory));
+            }
+        }
+        else
+        {
+            details.Children.Add(DetailLine(Loc.Get("Plugins_Detail_Folder"), plugin.Directory));
         }
 
         if (plugin.Hash.Length > 0)
@@ -194,7 +211,7 @@ internal sealed partial class SettingsWindow
 
             details.Visibility = _expandedPlugins.Contains(plugin.Directory) ? Visibility.Visible : Visibility.Collapsed;
         }, icon: ""));
-        Add(Button(Loc.Get("Plugins_OpenFolder"), () => OpenFolder(plugin.Directory), icon: ""));
+        Add(Button(Loc.Get("Plugins_OpenFolder"), () => OpenFolder(plugin.Archive is { } zip ? Path.GetDirectoryName(zip)! : plugin.Directory), icon: ""));
         if (plugin.Origin == PluginOrigin.Installed)
         {
             Add(Button(Loc.Get("Plugins_Remove"), () => RemovePlugin(plugin, refresh), icon: ""), !plugin.RemovalPending);
@@ -228,6 +245,7 @@ internal sealed partial class SettingsWindow
 
     private static ModuleState DotState(PluginInfo plugin, ModuleEntry? module, bool loaded) => plugin.State switch
     {
+        _ when plugin.SupersededBy is not null => ModuleState.Disabled,
         PluginState.Loaded when loaded => module!.Status.State,
         PluginState.Error or PluginState.Incompatible => ModuleState.Error,
         PluginState.Pending => ModuleState.Starting,
@@ -236,6 +254,7 @@ internal sealed partial class SettingsWindow
 
     private static string StatusText(PluginInfo plugin, ModuleEntry? module, bool loaded, bool enabledNow) => plugin.State switch
     {
+        _ when plugin.SupersededBy is not null => plugin.Problem ?? "", // P3-2: a second copy next to the exe – a hint, no error
         PluginState.Loaded when loaded => module!.Status.DisplayText
             + (module.LastError is { Length: > 0 } error && module.Status.State != ModuleState.Error ? $" · {error}" : ""),
         PluginState.Loaded => Loc.Get("Plugins_State_Loaded"),

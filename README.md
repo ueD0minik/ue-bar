@@ -146,6 +146,9 @@ Download from the [Releases](../../releases) page:
 - `ueBar-<version>-portable.exe` – a single file, nothing to install
 - for plugin authors: `UeBar.Sdk.<version>.nupkg` (the SDK) and `ueBar-plugin-<id>-<version>.zip`
   (plugins that do not come with ue Bar, e.g. the sample plugin)
+- `SHA256SUMS` – the SHA-256 of every file of the release. Check a download in PowerShell with
+  `Get-FileHash .\ueBar-<version>-portable.exe -Algorithm SHA256`: the hash must match the line for that file
+  (upper/lower case does not matter).
 
 **Windows SmartScreen:** the files are not code-signed, so Windows may show "Windows protected
 your PC". Click **More info → Run anyway**. If in doubt, build it yourself from the source code
@@ -171,9 +174,19 @@ ue Bar is listed with the reason under **Settings → Plugins** – the app keep
 tiles show a placeholder. Plugins that come with ue Bar are checked against a checksum list
 written when ue Bar is built and load without asking. For every other plugin ue Bar asks once
 (name, author, version, source and a clear warning) and again whenever its files change. Add one
-as a ZIP with **Settings → Plugins → Add plugin …**. The **portable** exe also takes plugins from a folder
-`plugins\` next to it – unzip a plugin ZIP there and start the exe: nothing is installed, no admin rights, a
-write-protected stick works (the plugin is still confirmed once per PC and user).
+as a ZIP with **Settings → Plugins → Add plugin …** (copied into `%APPDATA%\ueBar\plugins`).
+
+**Plugins for the portable version** – make a folder `plugins\` next to `ueBar-<version>-portable.exe`, then either:
+
+1. **put the plugin ZIP into `plugins\` as it is** (recommended, plug and play), or
+2. unzip the ZIP in `plugins\` – plugin ZIPs hold one folder named after the plugin, so this gives `plugins\<id>\`.
+
+Start the exe: nothing is installed, no admin rights, a write-protected stick works; the plugin is still confirmed once
+per PC and user. A ZIP is unpacked into `%LOCALAPPDATA%\ueBar\plugin-cache\` on the PC (at most 100 MB, nothing
+outside its folder), reused while it is unchanged and cleaned up automatically when the ZIP is gone or replaced. If a
+plugin is there twice (folder and ZIP, or two ZIPs), the higher version is used. **Settings → Plugins** shows where
+every plugin comes from: bundled, installed, next to the exe (folder) or next to the exe (ZIP). "Add plugin …" also
+works in the portable version, but then the plugin is copied into the user profile of that PC.
 
 | Plugin | What it does | Comes with ue Bar |
 |---|---|---|

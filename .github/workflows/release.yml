@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Dominik Poschinger
 # On a tag v*: build installer + portable executable, the SDK package and the plugin ZIPs
-# (sample plugin, test module) and attach them to a GitHub release.
+# (sample plugin, test module) and attach them with SHA256SUMS to a GitHub release.
 name: Release
 
 on:
@@ -55,3 +55,4 @@ jobs:
             dist/ueBar-*-portable.exe
             dist/UeBar.Sdk.*.nupkg
             dist/ueBar-plugin-*.zip
+            dist/SHA256SUMS

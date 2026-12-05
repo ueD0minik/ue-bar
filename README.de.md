@@ -152,6 +152,9 @@ Herunterladen auf der Seite [Releases](../../releases):
 - `ueBar-<version>-portable.exe` – eine einzelne Datei, nichts zu installieren
 - für Plugin-Autoren: `UeBar.Sdk.<version>.nupkg` (das SDK) und `ueBar-plugin-<id>-<version>.zip`
   (Plugins, die nicht mitgeliefert werden, z. B. das Beispiel-Plugin)
+- `SHA256SUMS` – die SHA-256-Prüfsumme jeder Datei des Releases. Einen Download in PowerShell prüfen mit
+  `Get-FileHash .\ueBar-<version>-portable.exe -Algorithm SHA256`: Der Wert muss mit der Zeile für diese Datei
+  übereinstimmen (Groß-/Kleinschreibung egal).
 
 **Windows SmartScreen:** Die Dateien sind nicht signiert, deshalb zeigt Windows eventuell „Der
 Computer wurde durch Windows geschützt“. Klicke auf **Weitere Informationen → Trotzdem
@@ -177,9 +180,22 @@ steht mit Grund unter **Einstellungen → Plugins** – die App läuft weiter, s
 einen Platzhalter. Mitgelieferte Plugins werden gegen eine beim Bau erzeugte Prüfsummenliste
 geprüft und laden ohne Nachfrage. Bei jedem anderen fragt ue Bar einmal (Name, Autor, Version,
 Quelle und eine deutliche Warnung) und wieder, wenn sich seine Dateien ändern. Hinzufügen als ZIP
-über **Einstellungen → Plugins → Plugin hinzufügen …**. Die **portable** exe lädt zusätzlich Plugins aus einem
-Ordner `plugins\` neben sich – Plugin-ZIP dorthin entpacken, exe starten: nichts wird installiert, keine
-Admin-Rechte, ein schreibgeschützter Stick geht (bestätigt wird das Plugin trotzdem einmal pro PC und Benutzer).
+über **Einstellungen → Plugins → Plugin hinzufügen …** (wird nach `%APPDATA%\ueBar\plugins` kopiert).
+
+**Plugins für die portable Version** – neben `ueBar-<version>-portable.exe` einen Ordner `plugins\` anlegen, dann
+entweder:
+
+1. **die Plugin-ZIP einfach in `plugins\` legen** (empfohlen, Plug and Play), oder
+2. die ZIP in `plugins\` entpacken – Plugin-ZIPs enthalten einen Ordner mit dem Namen des Plugins, das ergibt also
+   `plugins\<id>\`.
+
+exe starten: nichts wird installiert, keine Admin-Rechte, ein schreibgeschützter Stick geht; bestätigt wird das Plugin
+trotzdem einmal pro PC und Benutzer. Eine ZIP wird auf dem PC nach `%LOCALAPPDATA%\ueBar\plugin-cache\` entpackt
+(höchstens 100 MB, nichts außerhalb ihres Ordners), wiederverwendet, solange sie gleich bleibt, und automatisch
+aufgeräumt, wenn sie weg ist oder ersetzt wurde. Liegt ein Plugin doppelt da (Ordner und ZIP oder zwei ZIPs), gilt die
+höhere Version. **Einstellungen → Plugins** zeigt bei jedem Plugin die Quelle: mitgeliefert, installiert, neben der exe
+(Ordner) oder neben der exe (ZIP). „Plugin hinzufügen …“ geht auch in der portablen Version, dann landet das Plugin aber
+im Benutzerprofil dieses PCs.
 
 | Plugin | Was es macht | Mitgeliefert |
 |---|---|---|

@@ -6,12 +6,32 @@
 #   UeBar.Sdk.<api version>.nupkg       the SDK plugins are built against
 #   ueBar-plugin-hello-<version>.zip    sample plugin (samples/HelloPlugin), to try "Add plugin …"
 #   ueBar-plugin-dummy-<version>.zip    test module for developers (not part of the installer)
+#   SHA256SUMS                          SHA-256 of all of the above (format of sha256sum; check with Get-FileHash)
+# Plugin ZIPs hold one folder named after the plugin ID (P3-2): unzipped into plugins\ they give plugins\<id>\, and the
+# portable exe also takes the ZIP as it is from plugins\ next to it.
 # The bundled plugins (Home Assistant) go to plugins\<id>\ next to the app; the portable exe carries
 # them inside and unpacks them on the first start.
 # The version is in one place: app/Directory.Build.props (<Version>).
 # Call (from any folder):  powershell -ExecutionPolicy Bypass -File app/build/publish.ps1 [-SkipTests]
 param([switch]$SkipTests)
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+
+# A ZIP that holds the folder itself (<name>/...), entries always with "/" (Windows PowerShell 5.1 would write "\").
+function New-FolderZip([string]$Folder, [string]$Zip) {
+    $Folder = (Resolve-Path $Folder).Path.TrimEnd('\', '/')
+    $name = Split-Path -Leaf $Folder
+    if (Test-Path $Zip) { Remove-Item $Zip -Force }
+    $archive = [IO.Compression.ZipFile]::Open($Zip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in Get-ChildItem $Folder -Recurse -File) {
+            $relative = $file.FullName.Substring($Folder.Length + 1).Replace('\', '/')
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, "$name/$relative", [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally {
+        $archive.Dispose()
+    }
+}
 $app = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $app "dist"
 $stage = Join-Path $dist "stage"
@@ -95,14 +115,24 @@ $sdkPackage = Get-ChildItem $dist -Filter "UeBar.Sdk.*.nupkg" | Select-Object -F
 $pluginZips = @()
 foreach ($plugin in @("samples/HelloPlugin/HelloPlugin.csproj", "plugins/Dummy/src/UeBar.Modules.Dummy.csproj")) {
     $packDir = Join-Path $stage ("pack-" + [IO.Path]::GetFileNameWithoutExtension($plugin))
-    dotnet build (Join-Path $app $plugin) -c Release -t:PackPlugin "-p:PluginStageDir=$packDir" --nologo -v q
+    # Trailing slash: a property given on the command line cannot be completed by the targets (it stays as given).
+    dotnet build (Join-Path $app $plugin) -c Release -t:PackPlugin "-p:PluginStageDir=$packDir/" --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "PackPlugin failed for $plugin" }
     foreach ($zip in Get-ChildItem $packDir -Filter *.zip) {
+        # PackPlugin zips the files of the plugin folder; the release ZIP holds the folder itself (<id>\plugin.json …).
+        $folder = Get-ChildItem $packDir -Directory | Where-Object { Test-Path (Join-Path $_.FullName "plugin.json") } | Select-Object -First 1
+        if (-not $folder) { throw "No plugin folder in $packDir" }
         $target = Join-Path $dist ("ueBar-plugin-" + $zip.Name)
-        Copy-Item $zip.FullName $target -Force
+        New-FolderZip $folder.FullName $target
         $pluginZips += Get-Item $target
     }
 }
+
+# 5) SHA256SUMS of everything this build publishes ("<sha256>  <file>", lower case, LF, no BOM) – P3-2
+$published = @((Get-Item $setup), (Get-Item $portable), $sdkPackage) + $pluginZips
+$sums = ($published | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }) -join "`n"
+$sumsFile = Join-Path $dist "SHA256SUMS"
+[IO.File]::WriteAllText($sumsFile, $sums + "`n", (New-Object Text.UTF8Encoding($false)))
 
 function Size($bytes) { "{0:N1} MB" -f ($bytes / 1MB) }
 $installedBytes = (Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum
@@ -113,3 +143,4 @@ Write-Host ("  Portable         {0,-38} {1}" -f (Split-Path -Leaf $portable), (S
 Write-Host ("  Installed        {0,-38} {1}" -f "%LOCALAPPDATA%\Programs\ueBar", (Size $installedBytes))
 Write-Host ("  SDK package      {0,-38} {1:N0} KB" -f $sdkPackage.Name, ($sdkPackage.Length / 1KB))
 foreach ($zip in $pluginZips) { Write-Host ("  Plugin           {0,-38} {1:N0} KB" -f $zip.Name, ($zip.Length / 1KB)) }
+Write-Host ("  Checksums        {0,-38} {1} files" -f "SHA256SUMS", $published.Count)

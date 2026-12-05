@@ -17,8 +17,27 @@ public abstract class FixtureModule : IModule
         TileTypes = [new FixtureTileType(FolderId)];
     }
 
-    internal static string FolderId { get; } =
-        Path.GetFileName(Path.GetDirectoryName(typeof(FixtureModule).Assembly.Location)!)!;
+    /// <summary>
+    /// The ID from plugin.json next to the assembly, else the folder name. P3-2: a plugin from a ZIP next to the exe runs
+    /// from a cache folder named "&lt;id&gt;-&lt;checksum&gt;".
+    /// </summary>
+    internal static string FolderId { get; } = ReadId();
+
+    private static string ReadId()
+    {
+        var directory = Path.GetDirectoryName(typeof(FixtureModule).Assembly.Location)!;
+        var manifest = Path.Combine(directory, "plugin.json");
+        if (File.Exists(manifest))
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(manifest));
+            if (json.RootElement.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } text)
+            {
+                return text;
+            }
+        }
+
+        return Path.GetFileName(directory)!;
+    }
 
     public virtual string Id => FolderId;
 

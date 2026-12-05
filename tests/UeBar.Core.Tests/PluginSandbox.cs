@@ -27,6 +27,7 @@ internal sealed class PluginSandbox : IDisposable
         Bundled = Path.Combine(_temp.Path, "app", "plugins");
         User = Path.Combine(_temp.Path, "data", "plugins");
         Portable = Path.Combine(_temp.Path, "stick", "plugins");
+        Cache = Path.Combine(_temp.Path, "local", "plugin-cache");
         TrustFile = Path.Combine(_temp.Path, "data", "plugin-trust.json");
         Directory.CreateDirectory(Bundled);
         Directory.CreateDirectory(User);
@@ -40,6 +41,9 @@ internal sealed class PluginSandbox : IDisposable
 
     /// <summary>P3-1: <c>plugins</c> next to a portable exe (created on first use).</summary>
     public string Portable { get; }
+
+    /// <summary>P3-2: where plugin ZIPs next to the exe are unpacked (like %LOCALAPPDATA%\ueBar\plugin-cache).</summary>
+    public string Cache { get; }
 
     public string TrustFile { get; }
 
@@ -121,6 +125,7 @@ internal sealed class PluginSandbox : IDisposable
             BundledList = list ?? BuildList(),
             UserDirectory = User,
             PortableDirectory = portable ? Portable : null,
+            PortableCacheDirectory = portable ? Cache : null,
             ApiVersion = api ?? UeBar.Sdk.CoreApiVersion.Version,
             LoadTimeout = timeout ?? TimeSpan.FromSeconds(15),
         },

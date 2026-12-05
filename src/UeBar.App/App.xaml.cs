@@ -442,7 +442,8 @@ public partial class App : Application
             }
 
             // Plugins that could not be loaded: say so once (details on the Plugins page).
-            var brokenPlugins = plugins.Plugins.Count(p => p.State is PluginState.Error or PluginState.Incompatible);
+            // P3-2: a second copy of a plugin next to the exe is only a hint on the Plugins page.
+            var brokenPlugins = plugins.Plugins.Count(p => p.State is PluginState.Error or PluginState.Incompatible && p.SupersededBy is null);
             if (brokenPlugins > 0)
             {
                 _tray.ShowInfo(Loc.Get("Plugins_Problems_Title"), Loc.F("Plugins_Problems_Text", brokenPlugins));

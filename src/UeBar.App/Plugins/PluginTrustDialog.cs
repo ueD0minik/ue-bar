@@ -19,7 +19,7 @@ internal sealed record PluginTrustRequest(string Name, string Author, string Ver
         plugin.DisplayName,
         plugin.Manifest?.Author ?? "",
         plugin.Manifest?.Version ?? "",
-        plugin.Directory,
+        plugin.Archive ?? plugin.Directory, // P3-2: a ZIP next to the exe is named, not its folder in the cache
         plugin.FilesChanged,
         plugin.Origin == PluginOrigin.Bundled);
 

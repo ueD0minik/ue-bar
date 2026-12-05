@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.9.0 – Plugin ZIPs "plug and play" next to the portable exe
+
+New function; plugin interface unchanged (1.8, SDK package 1.8.0) – every plugin keeps working.
+
+### Added
+- **A plugin ZIP in `plugins\` next to the portable exe just works** – no unpacking, no own folder. The ZIP is unpacked
+  into `%LOCALAPPDATA%\ueBar\plugin-cache\<id>-<sha256 short>\` (so a write-protected stick works; nothing is written
+  next to the exe), reused while the ZIP is unchanged, and confirmed like any added plugin (once per PC and user, bound
+  to the checksum of its code – a changed ZIP gets a new cache folder and asks again). Never trusted as bundled.
+- **Safe unpacking** (also for "Add plugin …"): no paths outside the target folder, no absolute paths, drive letters or
+  alternate streams, no links (symbolic links, reparse points, Windows shortcuts), at most 100 MB unpacked next to the
+  exe (500 MB for "Add plugin …") – counted while writing, not taken from the ZIP. A bad ZIP is skipped with a
+  readable reason on the Plugins page and a log line.
+- Both layouts of a plugin ZIP: the files right in it, or one folder with `plugin.json` in it.
+- **The same plugin twice** next to the exe (folder and ZIP, or two ZIPs): the higher version is used, with the same
+  version the folder; the other copy is shown with a hint (not as an error) and logged.
+- **Clean-up:** cache folders no ZIP matches any more are deleted on the next start – only below `plugin-cache\`.
+- **Settings → Plugins** shows the source of every plugin: bundled, installed, next to the exe (folder), next to the
+  exe (ZIP); details name the ZIP and its cache folder.
+
+### Release
+- Every release has a **`SHA256SUMS`** for all its files (setup, portable, SDK package, plugin ZIPs). README: how to
+  check it with `Get-FileHash`.
+- The plugin ZIPs of the release (sample plugin, test module) hold one folder named after the plugin ID – unzipped
+  into `plugins\` they give `plugins\<id>\`. `PackPlugin` of the SDK is unchanged (files right in the ZIP; both layouts
+  work).
+
+### Tests
+- ZIP next to the exe in both layouts asks once and loads from the cache, nothing written next to the exe; unchanged
+  ZIP reuses its cache; changed ZIP → new cache folder, asks again, old folder removed; unsafe entries (`..`, absolute,
+  drive letter, stream, `.lnk`, symbolic link) and a ZIP that unpacks to more than 100 MB are skipped; folder vs ZIP and
+  two ZIPs → higher version, same version → folder; clean-up only below the cache; write-protected stick; unzipping the
+  ZIP gives the same plugin without a new question. The test plugin reads its ID from plugin.json (a cache folder is
+  named `<id>-<checksum>`).
+
 ## 1.8.1 – Switching "hide from screen captures" while being recorded
 
 Bug fix; plugin interface unchanged (1.8).

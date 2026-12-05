@@ -522,18 +522,26 @@ dotnet build -c Release -t:PackPlugin
 This builds and writes
 
 - `bin\Release\plugin\<id>\` – the plugin folder exactly as ue Bar loads it, and
-- `bin\Release\plugin\<id>-<version>.zip` – the same as a ZIP.
+- `bin\Release\plugin\<id>-<version>.zip` – the same as a ZIP (the files right in the ZIP).
+
+ue Bar takes both layouts of a ZIP: the files right in it, or one folder with `plugin.json` in it. For a release,
+prefer the folder (`<id>\plugin.json` …, e.g. `[IO.Compression.ZipFile]::CreateFromDirectory("bin\Release\plugin\<id>",
+"<id>-<version>.zip", "Optimal", $true)`): unzipped into `plugins\` it gives `plugins\<id>\` right away. The plugins of
+ue Bar and of ue-bar-plugins are packed like that since 1.9.0. Publish a `SHA256SUMS` with your ZIPs.
 
 In ue Bar: **Settings → Plugins → Add plugin …**, pick the ZIP (or "Add from folder …"). ue Bar
 checks it (plugin.json, the DLL, the interface version), shows who made it with a clear warning
 and copies it to `%APPDATA%\ueBar\plugins\<id>\` after you allow it. It is loaded on the next
 start – the page offers "Restart now".
 
-**Portable, without installing (1.7.0):** the portable `ueBar-<version>-portable.exe` also loads plugins from a
-folder `plugins\` **next to the exe** – unzip the plugin ZIP there (`plugins\<id>\`), start the exe, done. Nothing is
-installed or copied, no admin rights; a write-protected stick or a school share works. The plugin is confirmed like any
-added one (the answer is stored per PC and user in `%APPDATA%\ueBar\plugin-trust.json`), and a plugin next to the exe
-never counts as bundled.
+**Portable, without installing (1.7.0, ZIPs 1.9.0):** the portable `ueBar-<version>-portable.exe` also loads plugins
+from a folder `plugins\` **next to the exe** – put the plugin ZIP there as it is (plug and play, 1.9.0), or unzip it
+there (`plugins\<id>\`), start the exe, done. Nothing is installed or copied next to the exe, no admin rights; a
+write-protected stick or a school share works. A ZIP is unpacked into `%LOCALAPPDATA%\ueBar\plugin-cache\<id>-<sha256
+short>\` (at most 100 MB, no paths outside it, no links), reused while the ZIP is unchanged and removed when it is gone.
+If an ID is there twice, the higher version wins (the same version: the folder). The plugin is confirmed like any added
+one (the answer is stored per PC and user in `%APPDATA%\ueBar\plugin-trust.json`, bound to the checksum of its code),
+and a plugin next to the exe never counts as bundled.
 
 While developing you can also copy the plugin folder to `%APPDATA%\ueBar\plugins\` yourself (use
 `UEBAR_DATA_DIR` to keep your real settings out of it). Every time the plugin's files change, ue

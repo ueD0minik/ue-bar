@@ -47,7 +47,8 @@ public sealed class PluginPackage : IDisposable
 public sealed class PluginInstaller
 {
     private const string StagedFolder = ".staged";
-    private const long MaxBytes = 500L * 1024 * 1024;
+    /// <summary>Largest unpacked size of a ZIP added in the settings.</summary>
+    internal const long MaxBytes = 500L * 1024 * 1024;
     private const int MaxEntries = 5000;
 
     private readonly string _userDirectory;
@@ -308,8 +309,11 @@ public sealed class PluginInstaller
         }
     }
 
-    /// <summary>The folder with plugin.json: the root itself, or its only subfolder (ZIPs often wrap everything in one folder).</summary>
-    private static string? FindManifestFolder(string root)
+    /// <summary>
+    /// The folder with plugin.json: the root itself (files right in the ZIP), or its only subfolder (P3-2: plugin ZIPs
+    /// hold one folder named after the plugin ID, so unpacking gives <c>plugins\&lt;id&gt;\</c>).
+    /// </summary>
+    internal static string? FindManifestFolder(string root)
     {
         if (File.Exists(Path.Combine(root, PluginManifest.FileName)))
         {
@@ -323,23 +327,38 @@ public sealed class PluginInstaller
     }
 
     /// <summary>Unpacks a ZIP – never outside the target folder, with limits for size and number of files.</summary>
-    internal static void Extract(string zipFile, string target)
+    internal static void Extract(string zipFile, string target, long maxBytes = MaxBytes)
     {
         using var stream = File.OpenRead(zipFile);
-        Extract(stream, target);
+        Extract(stream, target, maxBytes);
     }
 
-    internal static void Extract(Stream zip, string target)
+    /// <summary>
+    /// Unpacks a ZIP safely (P3-2 made it stricter): no entry may lead outside the target folder (zip slip), no absolute
+    /// paths or drive letters, no alternate data streams, no links (symbolic links, reparse points, Windows shortcuts),
+    /// at most <paramref name="maxBytes"/> unpacked – counted while writing, not taken from the ZIP's own figures.
+    /// </summary>
+    internal static void Extract(Stream zip, string target, long maxBytes = MaxBytes)
     {
         var root = Path.GetFullPath(target);
         var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
         using var archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
-        if (archive.Entries.Count > MaxEntries || archive.Entries.Sum(e => e.Length) > MaxBytes)
+        if (archive.Entries.Count > MaxEntries || archive.Entries.Sum(e => e.Length) > maxBytes)
         {
             throw new PluginException(CoreText.T["Plugin_PackageTooBig"]);
         }
 
+        foreach (var entry in archive.Entries)
+        {
+            if (IsUnsafe(entry))
+            {
+                throw new PluginException(CoreText.T["Plugin_PackageUnsafe"]);
+            }
+        }
+
         System.IO.Directory.CreateDirectory(root);
+        long written = 0;
+        var buffer = new byte[81920];
         foreach (var entry in archive.Entries)
         {
             var path = Path.GetFullPath(Path.Combine(root, entry.FullName));
@@ -355,8 +374,44 @@ public sealed class PluginInstaller
             }
 
             System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            entry.ExtractToFile(path, overwrite: true);
+            using var input = entry.Open();
+            using var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+            int read;
+            while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                written += read;
+                if (written > maxBytes)
+                {
+                    throw new PluginException(CoreText.T["Plugin_PackageTooBig"]);
+                }
+
+                output.Write(buffer, 0, read);
+            }
         }
+    }
+
+    /// <summary>An entry that must never be unpacked: absolute path, drive letter or stream name, "..", or a link.</summary>
+    internal static bool IsUnsafe(ZipArchiveEntry entry)
+    {
+        var name = entry.FullName;
+        if (name.Length == 0 || name[0] is '/' or '\\' || name.Contains(':', StringComparison.Ordinal) || Path.IsPathRooted(name))
+        {
+            return true;
+        }
+
+        if (name.Split('/', '\\').Any(part => part == ".."))
+        {
+            return true;
+        }
+
+        // Unix file type in the upper 16 bits (0xA000 = symbolic link), Windows attribute 0x400 = reparse point.
+        var unixType = (entry.ExternalAttributes >> 16) & 0xF000;
+        if (unixType == 0xA000 || (entry.ExternalAttributes & 0x400) != 0)
+        {
+            return true;
+        }
+
+        return name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".url", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void CopyFolder(string source, string target)
