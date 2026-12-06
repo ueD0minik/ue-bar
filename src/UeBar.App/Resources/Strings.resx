@@ -1609,4 +1609,22 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   <data name="Chat_Step_Failed" xml:space="preserve">
     <value>Failed</value>
   </data>
+  <data name="Fields_ListReset" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="Fields_ListDrag" xml:space="preserve">
+    <value>Drag to change the order (or Alt+Up / Alt+Down on the row)</value>
+  </data>
+  <data name="Chat_AlsoPicture" xml:space="preserve">
+    <value>Also a picture on the clipboard – attach it as an image</value>
+  </data>
+  <data name="Chat_AlsoPicture_Tip" xml:space="preserve">
+    <value>The text was pasted. A click attaches the picture that was on the clipboard too.</value>
+  </data>
+  <data name="Chat_FilesIgnored" xml:space="preserve">
+    <value>{0} file(s) are no images and were left out.</value>
+  </data>
+  <data name="Chat_OpenWindow" xml:space="preserve">
+    <value>Open chat</value>
+  </data>
 </root>

@@ -60,7 +60,11 @@ public sealed class PinActionAndIconTests
         });
 
         Assert.Equal(["Fragen …", "Text aus Bild"], labels);
-        Assert.Equal(png, Assert.Single(env.Ui.Shown).Content.ImagePng);
+
+        // P3-3-Fix 1: "Ask …" waits for the question – the picture shows at once as an attachment above the field.
+        var session = Assert.Single(env.Ui.Shown);
+        Assert.Equal(png, Assert.Single(session.PendingAttachments).Png);
+        Assert.True(session.Content.IsEmpty);
     }
 
     [Fact]

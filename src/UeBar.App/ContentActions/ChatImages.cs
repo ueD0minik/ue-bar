@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using UeBar.Bar;
 using UeBar.Core.Modules;
 
 namespace UeBar.App.ContentActions;
@@ -32,13 +33,14 @@ internal static class ChatImages
         Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Image files in a drag or paste (file drop list), or none.</summary>
-    public static IReadOnlyList<string> ImageFiles(IDataObject data)
+    public static IReadOnlyList<string> ImageFiles(IDataObject data) => [.. Files(data).Where(f => IsImageFile(f) && File.Exists(f))];
+
+    /// <summary>All files of a file drop list (Explorer "Copy"), or none.</summary>
+    public static IReadOnlyList<string> Files(IDataObject data)
     {
         try
         {
-            return data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files
-                ? [.. files.Where(f => IsImageFile(f) && File.Exists(f))]
-                : [];
+            return data.GetDataPresent(DataFormats.FileDrop) && data.GetData(DataFormats.FileDrop) is string[] files ? files : [];
         }
         catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException)
         {
@@ -46,12 +48,37 @@ internal static class ChatImages
         }
     }
 
-    /// <summary>Has the data a picture (bitmap) or image files.</summary>
-    public static bool HasImage(IDataObject data)
+    /// <summary>The text of the data, or null (only white space counts as none).</summary>
+    public static string? Text(IDataObject data)
     {
         try
         {
-            return data.GetDataPresent(DataFormats.Bitmap) || data.GetDataPresent("PNG") || ImageFiles(data).Count > 0;
+            return data.GetDataPresent(DataFormats.UnicodeText, true) && data.GetData(DataFormats.UnicodeText, true) is string text && !string.IsNullOrWhiteSpace(text)
+                ? text
+                : null;
+        }
+        catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException or OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>CF_DIBV5 (17) – WPF has no name of its own for it.</summary>
+    private static string DibV5 => DataFormats.GetDataFormat(17).Name;
+
+    /// <summary>
+    /// P3-3-Fix 1: has the data a picture – PNG (browsers, Office, ue Bar), CF_DIBV5 / CF_DIB (snipping tool, most apps),
+    /// CF_BITMAP, or a simple HTML with the picture right in it (data: URL). Image files are not a picture here.
+    /// </summary>
+    public static bool HasPicture(IDataObject data)
+    {
+        try
+        {
+            return data.GetDataPresent("PNG", false)
+                || data.GetDataPresent(DibV5, false)
+                || data.GetDataPresent(DataFormats.Dib, false)
+                || data.GetDataPresent(DataFormats.Bitmap, true)
+                || HtmlPicture(data) is not null;
         }
         catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException)
         {
@@ -59,7 +86,18 @@ internal static class ChatImages
         }
     }
 
-    /// <summary>The pictures of the data (clipboard or drop): files first, otherwise the bitmap.</summary>
+    /// <summary>Has the data a picture or image files (drag and drop).</summary>
+    public static bool HasImage(IDataObject data) => HasPicture(data) || ImageFiles(data).Count > 0;
+
+    /// <summary>What Ctrl+V in the chat does with the data (<see cref="ChatPasteRules"/>).</summary>
+    public static ChatPaste Decide(IDataObject data)
+    {
+        var files = Files(data);
+        var images = files.Count(f => IsImageFile(f) && File.Exists(f));
+        return ChatPasteRules.Decide(Text(data) is not null, HasPicture(data), images, files.Count - images);
+    }
+
+    /// <summary>The pictures of the data (clipboard or drop): image files first, otherwise the picture.</summary>
     public static IReadOnlyList<(PreparedImage Image, string? Name)> Read(IDataObject data)
     {
         var files = ImageFiles(data);
@@ -68,25 +106,94 @@ internal static class ChatImages
             return [.. files.Select(f => (FromFile(f), (string?)Path.GetFileName(f)))];
         }
 
+        return ReadPicture(data) is { } picture ? [(picture, null)] : [];
+    }
+
+    /// <summary>The picture of the data (not files): PNG, then DIBV5/DIB, then the bitmap, then a picture in HTML.</summary>
+    public static PreparedImage? ReadPicture(IDataObject data)
+    {
         try
         {
-            // "PNG" keeps transparency (browsers, Office); the bitmap is the fallback (screenshots).
-            if (data.GetDataPresent("PNG") && data.GetData("PNG") is MemoryStream png)
+            // "PNG" keeps transparency (browsers, Office).
+            if (data.GetDataPresent("PNG", false) && Bytes(data.GetData("PNG", false)) is { Length: > 0 } png)
             {
-                return [(FromBytes(png.ToArray()), null)];
+                return FromBytes(png);
             }
 
-            if (data.GetDataPresent(DataFormats.Bitmap) && data.GetData(DataFormats.Bitmap) is BitmapSource bitmap)
+            foreach (var format in new[] { DibV5, DataFormats.Dib })
             {
-                return [(FromBitmap(bitmap), null)];
+                if (data.GetDataPresent(format, false) && Bytes(data.GetData(format, false)) is { Length: > 40 } dib && FromDib(dib) is { Png: not null } fromDib)
+                {
+                    return fromDib;
+                }
+            }
+
+            if (data.GetDataPresent(DataFormats.Bitmap, true) && data.GetData(DataFormats.Bitmap, true) is BitmapSource bitmap)
+            {
+                return FromBitmap(bitmap);
+            }
+
+            if (HtmlPicture(data) is { } embedded)
+            {
+                return FromBytes(embedded);
             }
         }
-        catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException or OutOfMemoryException)
+        catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException or OutOfMemoryException or ArgumentException)
         {
-            return [(new PreparedImage(null, ex.Message), null)];
+            return new PreparedImage(null, ex.Message);
         }
 
-        return [];
+        return null;
+    }
+
+    private static byte[]? Bytes(object? value) => value switch
+    {
+        MemoryStream stream => stream.ToArray(),
+        byte[] bytes => bytes,
+        _ => null,
+    };
+
+    /// <summary>A device independent bitmap (CF_DIB/CF_DIBV5: header, maybe colors and masks, pixels) made a BMP file and decoded.</summary>
+    internal static PreparedImage? FromDib(byte[] dib)
+    {
+        var headerSize = BitConverter.ToInt32(dib, 0);
+        if (headerSize < 40 || headerSize > dib.Length)
+        {
+            return null;
+        }
+
+        var bitCount = BitConverter.ToInt16(dib, 14);
+        var compression = BitConverter.ToInt32(dib, 16);
+        var colorsUsed = BitConverter.ToInt32(dib, 32);
+        var colors = colorsUsed != 0 ? colorsUsed : bitCount <= 8 ? 1 << bitCount : 0;
+        var masks = headerSize == 40 ? compression switch { 3 => 12, 6 => 16, _ => 0 } : 0; // BI_BITFIELDS / BI_ALPHABITFIELDS
+        var offset = 14 + headerSize + masks + (colors * 4);
+        var file = new byte[14 + dib.Length];
+        file[0] = (byte)'B';
+        file[1] = (byte)'M';
+        BitConverter.GetBytes(file.Length).CopyTo(file, 2);
+        BitConverter.GetBytes(offset).CopyTo(file, 10);
+        dib.CopyTo(file, 14);
+        return FromBytes(file);
+    }
+
+    /// <summary>A picture right in the HTML of the data (<c>&lt;img src="data:image/…;base64,…"&gt;</c>), or null – no download.</summary>
+    internal static byte[]? HtmlPicture(IDataObject data)
+    {
+        try
+        {
+            if (!data.GetDataPresent(DataFormats.Html, false) || data.GetData(DataFormats.Html, false) is not string html)
+            {
+                return null;
+            }
+
+            var match = System.Text.RegularExpressions.Regex.Match(html, "src=[\"']data:image/(?:png|jpe?g|gif|bmp|webp);base64,([A-Za-z0-9+/=]+)[\"']", System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            return match.Success && match.Groups[1].Length < MaxFileBytes ? Convert.FromBase64String(match.Groups[1].Value) : null;
+        }
+        catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException or FormatException or System.Text.RegularExpressions.RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     public static PreparedImage FromFile(string path)

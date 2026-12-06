@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using UeBar.Bar;
 using UeBar.Sdk;
 using UeBar.Core.Logging;
 using UeBar.Core.Modules;
@@ -391,6 +392,12 @@ internal sealed class ModuleFieldEditor
     {
         var items = ModuleSettingValues.ParseList(value).Select(i => new Dictionary<string, string>(i, StringComparer.Ordinal)).ToList();
         var fields = (field.ItemFields ?? []).Where(f => f.Kind is not (SettingFieldKind.List or SettingFieldKind.Password or SettingFieldKind.Button)).ToList();
+
+        // P3-3-Fix 1: entries of the field's default list (by "id") are the module's standard entries – they get
+        // "Reset to default" instead of "Remove", and one the stored list does not have yet (new in a later version)
+        // is shown at the end.
+        var defaults = SettingListRules.Defaults(field.DefaultValue);
+        items = [.. SettingListRules.WithMissingDefaults(items, defaults)];
         var expanded = new HashSet<string>(StringComparer.Ordinal);
         var headers = new Dictionary<string, (TextBlock Title, TextBlock Detail)>(StringComparer.Ordinal);
         var host = new StackPanel();
@@ -529,17 +536,35 @@ internal sealed class ModuleFieldEditor
                 rows.Add(tabCombo);
             }
 
-            rows.Add(Button(Loc.Get("Fields_ListRemove"), () =>
+            if (item.TryGetValue("id", out var entryId) && defaults.TryGetValue(entryId, out var standard))
             {
-                items.Remove(item);
-                if (item.TryGetValue("id", out var removedId))
+                // A standard entry of the module: back to its default instead of removing it.
+                rows.Add(Button(Loc.Get("Fields_ListReset"), () =>
                 {
-                    newEntries.Remove(removedId);
-                }
+                    item.Clear();
+                    foreach (var (k, v) in standard)
+                    {
+                        item[k] = v;
+                    }
 
-                Save();
-                Render();
-            }, icon: "\uE74D"));
+                    Save();
+                    Render();
+                }, icon: "\uE777"));
+            }
+            else
+            {
+                rows.Add(Button(Loc.Get("Fields_ListRemove"), () =>
+                {
+                    items.Remove(item);
+                    if (item.TryGetValue("id", out var removedId))
+                    {
+                        newEntries.Remove(removedId);
+                    }
+
+                    Save();
+                    Render();
+                }, icon: "\uE74D"));
+            }
             var card = Card([.. rows]);
             card.Margin = new Thickness(18, 2, 0, 8);
             ApplyShown(shown, ItemValue);
@@ -633,13 +658,90 @@ internal sealed class ModuleFieldEditor
             return line;
         }
 
+        // P3-3-Fix 1: the order of the entries can be changed – drag the grip, or Alt+Up/Alt+Down on a row (without a
+        // search filter and without groups of the module, where an order across groups would mean nothing).
+        var wrappers = new Dictionary<string, FrameworkElement>(StringComparer.Ordinal);
+
+        void Move(string id, int to)
+        {
+            var from = items.FindIndex(i => i.TryGetValue("id", out var x) && x == id);
+            if (from < 0 || !SettingListRules.Move(items, from, to))
+            {
+                return;
+            }
+
+            Save();
+            Render();
+            if (wrappers.TryGetValue(id, out var moved))
+            {
+                moved.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => moved.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First)));
+            }
+        }
+
+        FrameworkElement Reorderable(FrameworkElement row, string id)
+        {
+            var grip = new TextBlock
+            {
+                Text = "",
+                FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 13,
+                Foreground = Res("SubTextBrush"),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 4, 0),
+                Padding = new Thickness(4, 8, 4, 8),
+                Background = System.Windows.Media.Brushes.Transparent,
+                Cursor = System.Windows.Input.Cursors.SizeNS,
+                ToolTip = Loc.Get("Fields_ListDrag"),
+            };
+            grip.MouseMove += (_, e) =>
+            {
+                if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+                {
+                    DragDrop.DoDragDrop(grip, new DataObject(SettingListRules.DragFormat, id), DragDropEffects.Move);
+                }
+            };
+            var line = new Grid { AllowDrop = true, Tag = id };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.Children.Add(grip);
+            Grid.SetColumn(row, 1);
+            line.Children.Add(row);
+            line.DragOver += (_, e) =>
+            {
+                e.Effects = e.Data.GetDataPresent(SettingListRules.DragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+                e.Handled = true;
+            };
+            line.Drop += (_, e) =>
+            {
+                if (e.Data.GetData(SettingListRules.DragFormat) is string dragged && dragged != id)
+                {
+                    e.Handled = true;
+                    Move(dragged, items.FindIndex(i => i.TryGetValue("id", out var x) && x == id));
+                }
+            };
+            line.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.System && e.SystemKey is System.Windows.Input.Key.Up or System.Windows.Input.Key.Down)
+                {
+                    e.Handled = true;
+                    var index = items.FindIndex(i => i.TryGetValue("id", out var x) && x == id);
+                    Move(id, index + (e.SystemKey == System.Windows.Input.Key.Up ? -1 : 1));
+                }
+            };
+            wrappers[id] = line;
+            return line;
+        }
+
         void Render()
         {
             list.Children.Clear();
             headers.Clear();
+            wrappers.Clear();
             string? group = null;
             var any = false;
-            foreach (var row in Rows())
+            var allRows = Rows();
+            var reorder = filter.Length == 0 && allRows.All(r => r.Group is null) && allRows.Count(r => r.EntryId is not null) > 1;
+            foreach (var row in allRows)
             {
                 if (filter.Length > 0
                     && !row.Title.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
@@ -657,7 +759,7 @@ internal sealed class ModuleFieldEditor
                 }
 
                 any = true;
-                list.Children.Add(Header(row));
+                list.Children.Add(reorder && row.EntryId is { } movable ? Reorderable(Header(row), movable) : Header(row));
                 if (row.EntryId is { } id && expanded.Contains(id) && items.FirstOrDefault(i => i.TryGetValue("id", out var x) && x == id) is { } item)
                 {
                     list.Children.Add(Editor(item));

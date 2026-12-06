@@ -161,8 +161,13 @@ public sealed class ContentActionService
         }
 
         var attachOnly = action.Action.IsChat && (start.AttachOnly || content.Kinds != ContentKinds.None && (content.Kinds & action.Action.Kinds) == 0);
-        var session = new ContentActionSession(this, action, attachOnly ? ContentItem.Empty : content, start);
-        if (attachOnly && !content.IsEmpty)
+
+        // P3-3-Fix 1: an action that waits for the user's question shows the content at once as an attachment above the
+        // field (picture as a preview, text as a short quote, files) – removable with ✕ like any attachment.
+        var waits = !attachOnly && action.Action.AsksQuestion && string.IsNullOrWhiteSpace(start.Question);
+        var pending = attachOnly || waits;
+        var session = new ContentActionSession(this, action, pending ? ContentItem.Empty : content, start);
+        if (pending && !content.IsEmpty)
         {
             session.Attach(content);
         }

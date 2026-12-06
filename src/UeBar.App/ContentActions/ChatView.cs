@@ -58,6 +58,9 @@ internal sealed class ChatView : UserControl
     private readonly Button _stop;
     private readonly WrapPanel _quickActions = new() { Margin = new Thickness(14, 0, 14, 4) };
     private readonly WrapPanel _attachments = new() { Margin = new Thickness(14, 0, 14, 4) };
+    private readonly Button _pictureHint;
+    private PreparedImage? _hintPicture;
+    private DispatcherTimer? _hintTimer;
     private readonly ComboBox _options;
     private readonly TextBox _input;
     private readonly TextBlock _placeholder;
@@ -188,8 +191,19 @@ internal sealed class ChatView : UserControl
 
         Grid.SetRow(_quickActions, 2);
         root.Children.Add(_quickActions);
-        Grid.SetRow(_attachments, 3);
-        root.Children.Add(_attachments);
+        // Attachments, and (P3-3-Fix 1) the hint after pasting text while a picture was on the clipboard too.
+        _pictureHint = Small(Loc.Get("Chat_AlsoPicture"), IconGlyphs.Get("U+EB9F"), () => AttachHintPicture());
+        _pictureHint.Height = 28;
+        _pictureHint.Margin = new Thickness(windowChrome ? 14 : 4, 0, 0, 2);
+        _pictureHint.HorizontalAlignment = HorizontalAlignment.Left;
+        _pictureHint.Visibility = Visibility.Collapsed;
+        _pictureHint.ToolTip = Loc.Get("Chat_AlsoPicture_Tip");
+        System.Windows.Automation.AutomationProperties.SetAutomationId(_pictureHint, "ChatAlsoPicture");
+        var attachRow = new StackPanel();
+        attachRow.Children.Add(_attachments);
+        attachRow.Children.Add(_pictureHint);
+        Grid.SetRow(attachRow, 3);
+        root.Children.Add(attachRow);
 
         // Input: attach, the field (grows up to 8 lines), stop/send.
         var inputGrid = new Grid { Margin = windowChrome ? new Thickness(14, 4, 14, 14) : new Thickness(4, 4, 4, 2) };
@@ -220,6 +234,7 @@ internal sealed class ChatView : UserControl
         _input.Resources[typeof(ScrollBar)] = StyleOf("DarkScrollBar");
         System.Windows.Automation.AutomationProperties.SetAutomationId(_input, "ResponseInput");
         _input.PreviewKeyDown += OnInputKey;
+        CommandManager.AddPreviewCanExecuteHandler(_input, OnInputCanPaste);
         CommandManager.AddPreviewExecutedHandler(_input, OnInputCommand);
         _input.TextChanged += (_, _) =>
         {
@@ -567,7 +582,32 @@ internal sealed class ChatView : UserControl
         }
     }
 
-    /// <summary>Ctrl+V: an image (or image files) is attached; text is pasted with all its paragraphs.</summary>
+    /// <summary>
+    /// P3-3-Fix 1 – the cause of "Ctrl+V takes no picture": the text box's own Paste can run only when the clipboard has
+    /// text, so with a picture alone Ctrl+V did nothing and the handler never ran. Now the chat says "can paste" for
+    /// pictures and image files too, and decides itself (<see cref="ChatPasteRules"/>).
+    /// </summary>
+    private void OnInputCanPaste(object sender, CanExecuteRoutedEventArgs e)
+    {
+        if (e.Command != ApplicationCommands.Paste)
+        {
+            return;
+        }
+
+        try
+        {
+            if (Clipboard.GetDataObject() is { } data && ChatImages.Decide(data).Kind != ChatPasteKind.Nothing)
+            {
+                e.CanExecute = true;
+                e.Handled = true;
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or System.Runtime.InteropServices.ExternalException)
+        {
+            // another app holds the clipboard for a moment – the text box decides as usual
+        }
+    }
+
     private void OnInputCommand(object sender, ExecutedRoutedEventArgs e)
     {
         if (e.Command != ApplicationCommands.Paste)
@@ -577,11 +617,10 @@ internal sealed class ChatView : UserControl
 
         try
         {
-            var data = Clipboard.GetDataObject();
-            if (data is not null && !HasText(data) && ChatImages.HasImage(data))
+            if (Clipboard.GetDataObject() is { } data)
             {
                 e.Handled = true;
-                AttachImages(data);
+                PasteFrom(data);
             }
         }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or System.Runtime.InteropServices.ExternalException)
@@ -590,8 +629,76 @@ internal sealed class ChatView : UserControl
         }
     }
 
-    private static bool HasText(IDataObject data) =>
-        data.GetDataPresent(DataFormats.UnicodeText) && data.GetData(DataFormats.UnicodeText) is string text && !string.IsNullOrWhiteSpace(text);
+    /// <summary>Ctrl+V with this data: text into the field, or the pictures as attachments, or both with a hint (tests use it with own data).</summary>
+    internal ChatPaste PasteFrom(IDataObject data)
+    {
+        var decision = ChatImages.Decide(data);
+        switch (decision.Kind)
+        {
+            case ChatPasteKind.Images:
+                AttachImages(data);
+                break;
+            case ChatPasteKind.Text or ChatPasteKind.TextWithImageHint:
+                InsertText(ChatImages.Text(data) ?? "");
+                if (decision.Kind == ChatPasteKind.TextWithImageHint)
+                {
+                    // The picture is read now (the clipboard may change) and kept in memory only while the hint shows.
+                    ShowPictureHint(ChatImages.ReadPicture(data));
+                }
+
+                break;
+        }
+
+        if (decision.IgnoredFiles > 0)
+        {
+            _host.Toast(Loc.F("Chat_FilesIgnored", decision.IgnoredFiles));
+        }
+
+        return decision;
+    }
+
+    private void InsertText(string text)
+    {
+        var start = _input.SelectionStart;
+        _input.SelectedText = text;
+        _input.SelectionLength = 0;
+        _input.CaretIndex = start + text.Length;
+    }
+
+    private void ShowPictureHint(PreparedImage? picture)
+    {
+        _hintPicture = picture?.Png is not null ? picture : null;
+        _pictureHint.Visibility = _hintPicture is null ? Visibility.Collapsed : Visibility.Visible;
+        _hintTimer?.Stop();
+        if (_hintPicture is null)
+        {
+            return;
+        }
+
+        _hintTimer ??= new DispatcherTimer(DispatcherPriority.Background) { Interval = ChatPasteRules.HintTime };
+        _hintTimer.Tick -= OnHintTimeout;
+        _hintTimer.Tick += OnHintTimeout;
+        _hintTimer.Start();
+    }
+
+    private void OnHintTimeout(object? sender, EventArgs e) => ShowPictureHint(null);
+
+    /// <summary>The hint "also a picture" was clicked: the picture becomes an attachment.</summary>
+    internal bool AttachHintPicture()
+    {
+        if (_hintPicture is not { } picture)
+        {
+            return false;
+        }
+
+        ShowPictureHint(null);
+        var added = AttachPrepared(picture, null);
+        FocusInput();
+        return added;
+    }
+
+    /// <summary>The hint "also a picture" shows (tests).</summary>
+    internal bool PictureHintShown => _pictureHint.Visibility == Visibility.Visible;
 
     private void OnKey(object sender, KeyEventArgs e)
     {
@@ -827,7 +934,9 @@ internal sealed class ChatView : UserControl
         {
             row.Children.Add(new TextBlock
             {
-                Text = Shorten(attachment.Text ?? "", 60),
+                Text = attachment.Files is { Count: > 0 } files
+                    ? string.Join(", ", files.Take(3).Select(System.IO.Path.GetFileName)) + (files.Count > 3 ? $" +{files.Count - 3}" : "")
+                    : Shorten(attachment.Text ?? "", 60),
                 FontSize = 12,
                 MaxWidth = 260,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -844,6 +953,8 @@ internal sealed class ChatView : UserControl
         });
         remove.Width = 24;
         remove.Height = 24;
+        remove.Padding = new Thickness(0); // P3-3-Fix 1: with the button's padding the ✕ was cut to a "›"
+        remove.HorizontalContentAlignment = HorizontalAlignment.Center;
         ((TextBlock)remove.Content).FontSize = 10;
         row.Children.Add(remove);
         chip.Child = row;

@@ -8,18 +8,26 @@ using UeBar.Sdk;
 
 namespace UeBar.Core.Modules;
 
-/// <summary>Something attached to the next chat message (P3-3): a marked text or an image (PNG). Memory only.</summary>
+/// <summary>Something attached to the next chat message (P3-3): a marked text, an image (PNG) or a file list (P3-3-Fix 1). Memory only.</summary>
 public sealed record ChatAttachment
 {
     private static int _next;
 
-    private ChatAttachment(string? text, byte[]? png, string? title)
+    private ChatAttachment(string? text, byte[]? png, string? title, IReadOnlyList<string>? files = null)
     {
         Id = Interlocked.Increment(ref _next);
         Text = text;
         Png = png;
         Title = title;
+        Files = files;
     }
+
+    /// <summary>P3-3-Fix 1: paths of files (only the paths).</summary>
+    public IReadOnlyList<string>? Files { get; }
+
+    public bool IsFiles => Files is { Count: > 0 } && !IsImage;
+
+    public static ChatAttachment FromFiles(IReadOnlyList<string> files, string? title = null) => new(null, null, title, [.. files]);
 
     public int Id { get; }
 
@@ -294,6 +302,7 @@ public sealed class ContentActionSession : IDisposable
             result = _disposed ? AttachResult.Closed
                 : attachment.IsImage ? attachment.Png!.Length > ChatLimits.MaxImageBytes ? AttachResult.TooLarge
                     : _pending.Count(a => a.IsImage) >= ChatLimits.MaxImages ? AttachResult.TooMany : AttachResult.Added
+                : attachment.IsFiles ? AttachResult.Added
                 : string.IsNullOrWhiteSpace(attachment.Text) ? AttachResult.Empty
                 : _pending.Count(a => !a.IsImage) >= ChatLimits.MaxTexts ? AttachResult.TooMany : AttachResult.Added;
             if (result == AttachResult.Added)
@@ -325,6 +334,12 @@ public sealed class ContentActionSession : IDisposable
         {
             var image = Attach(ChatAttachment.FromImage(png, content.SourceTitle));
             result = result == AttachResult.Added ? result : image;
+        }
+
+        if (content.Files is { Count: > 0 } files)
+        {
+            var list = Attach(ChatAttachment.FromFiles(files, content.SourceTitle));
+            result = result == AttachResult.Added ? result : list;
         }
 
         return result;
@@ -666,12 +681,14 @@ public sealed class ContentActionSession : IDisposable
     {
         var texts = attachments.Where(a => !a.IsImage && !string.IsNullOrWhiteSpace(a.Text)).Select(a => a.Text!.Trim()).ToList();
         var images = attachments.Where(a => a.IsImage).Select(a => a.Png!).ToList();
+        var files = attachments.Where(a => a.IsFiles).SelectMany(a => a.Files!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var title = attachments.Select(a => a.Title).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
         return new ContentItem
         {
             Text = texts.Count == 0 ? null : string.Join("\n\n", texts),
             ImagePng = images.Count > 0 ? images[0] : null,
             Images = images.Count > 1 ? images : null,
+            Files = files.Count > 0 ? files : null,
             SourceTitle = title,
         };
     }

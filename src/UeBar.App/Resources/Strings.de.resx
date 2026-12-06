@@ -1609,4 +1609,22 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   <data name="Chat_Step_Failed" xml:space="preserve">
     <value>Fehlgeschlagen</value>
   </data>
+  <data name="Fields_ListReset" xml:space="preserve">
+    <value>Auf Standard zurücksetzen</value>
+  </data>
+  <data name="Fields_ListDrag" xml:space="preserve">
+    <value>Ziehen ändert die Reihenfolge (oder Alt+↑ / Alt+↓ auf der Zeile)</value>
+  </data>
+  <data name="Chat_AlsoPicture" xml:space="preserve">
+    <value>Auch ein Bild in der Zwischenablage – als Bild anhängen</value>
+  </data>
+  <data name="Chat_AlsoPicture_Tip" xml:space="preserve">
+    <value>Der Text wurde eingefügt. Ein Klick hängt das Bild an, das ebenfalls in der Zwischenablage war.</value>
+  </data>
+  <data name="Chat_FilesIgnored" xml:space="preserve">
+    <value>{0} Datei(en) sind keine Bilder und wurden ignoriert.</value>
+  </data>
+  <data name="Chat_OpenWindow" xml:space="preserve">
+    <value>Chat öffnen</value>
+  </data>
 </root>

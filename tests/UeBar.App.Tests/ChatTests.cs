@@ -385,8 +385,14 @@ internal sealed class ChatEnv : IAsyncDisposable
 
         public List<string> Toasts { get; } = [];
 
-        public Task<ContentActionEntry?> ChooseAsync(IReadOnlyList<ContentActionEntry> actions, ContentItem content, ContentActionStart start, CancellationToken cancellationToken) =>
-            Task.FromResult<ContentActionEntry?>(null);
+        /// <summary>The lists the choice popup was given (P3-3-Fix 1: the same everywhere).</summary>
+        public List<IReadOnlyList<ContentActionEntry>> Offered { get; } = [];
+
+        public Task<ContentActionEntry?> ChooseAsync(IReadOnlyList<ContentActionEntry> actions, ContentItem content, ContentActionStart start, CancellationToken cancellationToken)
+        {
+            Offered.Add(actions);
+            return Task.FromResult<ContentActionEntry?>(null);
+        }
 
         public void Show(ContentActionSession session) => Shown.Add(session);
 
@@ -423,14 +429,23 @@ internal sealed class ChatEnv : IAsyncDisposable
 
         public IReadOnlyList<ContentActionInfo> ContentActions =>
         [
+            new("textanswer", "Frage beantworten", ContentKinds.Text),
             new("answer", "Frage im Bild beantworten", ContentKinds.Image),
+            new("ask", "Fragen …", ContentKinds.Text | ContentKinds.Image | ContentKinds.Files) { AsksQuestion = true },
+            new("sum", "Zusammenfassen", ContentKinds.Text | ContentKinds.Image),
             new("chat", "Chat", ContentKinds.None) { IsChat = true },
         ];
 
         public IReadOnlyList<TabTemplate> TabTemplates =>
             [new("claude", "Claude") { Icon = "U+E8BD", Tiles = [new TileConfig { Type = "ai.chatpanel", Size = new TileSize(6, 4) }] }];
 
-        public Task StartAsync(IModuleContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+        public IModuleContext? Context { get; private set; }
+
+        public Task StartAsync(IModuleContext context, CancellationToken cancellationToken)
+        {
+            Context = context;
+            return Task.CompletedTask;
+        }
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

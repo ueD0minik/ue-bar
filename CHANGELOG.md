@@ -1,5 +1,44 @@
 # Changelog
 
+## 1.10.1 – Pictures by Ctrl+V, content shown at once, chat in any tab, one list of actions
+
+Bug fixes and improvements; plugin interface unchanged (1.9, SDK package 1.9.0 – not attached again).
+
+### Fixed
+- **Ctrl+V did not paste a picture into the chat.** The cause: the text box's own Paste can only run when the clipboard
+  has text – with a picture alone Ctrl+V did nothing, and the chat's picture handling never ran (the test of 1.10.0
+  called the command directly and missed that). The chat now says "can paste" for pictures and image files too and
+  decides itself:
+  1. only a picture, no text → the picture is attached,
+  2. a file list with image files (Explorer "Copy") → these images are attached, other files are left out and said so,
+  3. text and a picture (Word, Excel, a browser) → the text with all its paragraphs, plus a hint for a few seconds
+     "Also a picture on the clipboard – attach it as an image"; a click attaches it,
+  4. only text → the text.
+
+  Formats: PNG, CF_DIBV5 and CF_DIB (made into a BMP and decoded), CF_BITMAP, file lists, and a picture right in HTML
+  (`data:` URL – nothing is downloaded).
+- **The picture of "Ask …" / "Text from image + question" appeared only after sending.** Content handed to an action that
+  waits for a question (screenshot actions, pin menu, Win+V → Ctrl+K, Win+Alt+C) now shows at once as an attachment
+  above the field – picture as a preview, text as a short quote, files by name – and can be removed with ✕.
+- The ✕ of an attachment was cut to a "›".
+
+### Changed
+- **Tab and tiles share one chat** per plugin chat (before: one per tile) – one conversation, visible everywhere. A chat in
+  a tile of **one row** is the small chat: a field and "Open chat"; sending opens the answer in the chat window.
+- **Lists in plugin settings:** entries can be reordered (drag the grip, or Alt+Up/Alt+Down on a row); entries of the
+  plugin's default list are its standard entries – they get "Reset to default" instead of "Remove", and one a stored list
+  does not have yet (new in a later plugin version) shows at the end. For every plugin, no interface change.
+
+### Tests
+- The four Ctrl+V rules; what each source puts on the clipboard, built as fakes: snipping tool (DIB, DIBV5), ue Bar
+  screenshot and history entry (PNG + bitmap), browser "Copy image" (HTML + DIB, and a `data:` picture), Explorer (an
+  image and a text file), Word/Excel (text + picture → text, the hint attaches the picture), only text; with the real
+  clipboard (Desktop): a picture alone makes Paste possible and attaches it.
+- Content of a waiting action at once as an attachment (picture, files, ✕); tab and tiles share one chat; the small tile
+  opens the chat window with the question; the same list of actions in the same order in the choice popup (Win+V,
+  screenshot), the pin menu and the chat's quick actions, for text and pictures; settings list: reset instead of remove,
+  missing standard entry at the end, order kept. 1013 tests.
+
 ## 1.10.0 – A real chat: images, paragraphs, Win+Alt+C, chat tab
 
 New functions; plugin interface **1.9** (SDK package 1.9.0) – only extended, every plugin of 1.8 keeps working.

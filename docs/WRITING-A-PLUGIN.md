@@ -253,6 +253,11 @@ From 1.8:
   turned off later. For keys on a shared or school PC: a `Toggle` "Remember on this PC" plus the `Password` field with
   `StoreWhen`.
 
+Lists (1.10.1, no interface change): the user can reorder entries (drag, or Alt+Up/Alt+Down). Give the field a
+`DefaultValue` with entries that have an `"id"`: these are your standard entries – they get "Reset to default" (back to
+that entry) instead of "Remove", and one a stored list does not have yet is shown at the end. The Claude plugin's
+"Actions" list works like that.
+
 With `ILiveModuleSettings` your `ApplySettingsAsync` is also called while the plugin runs; it must
 then be safe against your own work (a lock around the values is usually all it takes).
 
@@ -463,6 +468,9 @@ new("chat", "Chat with Me", ContentKinds.None) { IsChat = true, AsksQuestion = t
   `ActionId` of the tile's module. It lives while ue Bar runs (also while the bar is closed – nothing is drawn then),
   is forgotten after `ConversationIdleTimeout` and never stored. Best in a big tile as wide as the grid (`6x4`; too wide
   tiles are cut to the grid).
+- **One chat in tiles** (1.10.1): the tab and every big tile with the same `ActionId` share one conversation. A tile of
+  **one row** shows the small chat: a field and "Open chat" – sending opens the answer in the chat window. Offer the chat
+  through your `IEntitySource` too, so it can be found in "Add tile".
 - **Tab templates** (`ITabTemplateProvider`): "New tab" in edit mode lists them next to the empty tab; adding one creates
   a normal tab with your tiles (the core sets `Module` and new IDs):
 

@@ -71,7 +71,20 @@ internal sealed class ChatElementView : UserControl
             return;
         }
 
-        var session = service.GetEmbedded(tile.Model.TileId, tile.Model.ModuleId, element.ActionId);
+        // P3-3-Fix 1: a tile of one row is the small chat: a field and "Open chat" – sending opens the chat window.
+        if (tile.Size.Rows < 2)
+        {
+            if (Content is not CompactChat)
+            {
+                _view = null;
+                Content = new CompactChat(service, tile.Model.ModuleId, element);
+            }
+
+            return;
+        }
+
+        // P3-3-Fix 1: one chat per plugin chat – the tab and every big tile show the same conversation.
+        var session = service.GetEmbedded(ChatTiles.Key(tile.Model.ModuleId, element.ActionId), tile.Model.ModuleId, element.ActionId);
         if (session is null)
         {
             Content = new TextBlock { Text = Localization.Loc.Get("Response_ModuleGone"), Style = (Style)FindResource("SubText"), Margin = new Thickness(6) };
@@ -173,6 +186,9 @@ internal static class ChatTiles
 
     public static IUeLogger? Log { get; set; }
 
+    /// <summary>The key of the chat in tiles (P3-3-Fix 1): one per plugin and chat action, shared by the tab and every tile.</summary>
+    public static string Key(string moduleId, string actionId) => $"{moduleId.ToLowerInvariant()}/{actionId}";
+
     public static void WatchIdle()
     {
         var dispatcher = Application.Current?.Dispatcher;
@@ -212,4 +228,106 @@ internal static class ChatTiles
     }
 
     public static void Stop() => _timer?.Stop();
+}
+
+/// <summary>
+/// The small chat in a tile of one row (P3-3-Fix 1): a field and "Open chat". Enter or the send button opens the
+/// plugin's chat window with the question (an open one gets it); the answer comes there. Nothing is kept here.
+/// </summary>
+internal sealed class CompactChat : Grid
+{
+    private readonly ContentActionService _service;
+    private readonly string _moduleId;
+    private readonly ChatElement _element;
+    private readonly TextBox _input;
+    private readonly TextBlock _placeholder;
+
+    public CompactChat(ContentActionService service, string moduleId, ChatElement element)
+    {
+        _service = service;
+        _moduleId = moduleId;
+        _element = element;
+        Margin = new Thickness(0, 2, 0, 0);
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _input = new TextBox
+        {
+            Style = (Style)Application.Current.FindResource("EditTextBox"),
+            Height = 30,
+            Padding = new Thickness(8, 4, 8, 4),
+            FontSize = 13,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(_input, "CompactChatInput");
+        _input.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                Send();
+            }
+        };
+        _placeholder = new TextBlock
+        {
+            Text = element.Placeholder ?? Localization.Loc.Get("Chat_Placeholder"),
+            Style = (Style)Application.Current.FindResource("SubText"),
+            IsHitTestVisible = false,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        _input.TextChanged += (_, _) => _placeholder.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Children.Add(_input);
+        Children.Add(_placeholder);
+        var send = Button("U+E724", Localization.Loc.Get("Response_Send"), Send);
+        SetColumn(send, 1);
+        Children.Add(send);
+        var open = Button("U+E8A7", Localization.Loc.Get("Chat_OpenWindow"), () => Open(null));
+        SetColumn(open, 2);
+        Children.Add(open);
+    }
+
+    internal TextBox Input => _input;
+
+    /// <summary>Sends the text: the chat window opens with it as the question.</summary>
+    internal bool Send()
+    {
+        var text = _input.Text.Trim();
+        if (text.Length == 0)
+        {
+            return Open(null);
+        }
+
+        _input.Clear();
+        return Open(text);
+    }
+
+    private bool Open(string? question) => _service.Run(null, _moduleId, _element.ActionId, ContentItem.Empty, new ContentActionStart
+    {
+        Origin = ContentOrigin.Chat,
+        Question = question,
+        AttachOnly = true,
+    });
+
+    private static Button Button(string icon, string tip, Func<bool> click)
+    {
+        var button = new Button
+        {
+            Style = (Style)Application.Current.FindResource("BarButton"),
+            Width = 30,
+            Height = 30,
+            Margin = new Thickness(4, 0, 0, 0),
+            Background = Brushes.Transparent,
+            ToolTip = tip,
+            Content = new TextBlock { Style = (Style)Application.Current.FindResource("IconText"), Text = Converters.IconGlyphs.Get(icon), FontSize = 13 },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(button, tip);
+        button.Click += (_, e) =>
+        {
+            e.Handled = true;
+            click();
+        };
+        return button;
+    }
 }
