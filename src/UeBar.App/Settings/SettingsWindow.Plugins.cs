@@ -319,27 +319,61 @@ internal sealed partial class SettingsWindow
             return;
         }
 
+        _ = AddPluginAsync(source, refresh);
+    }
+
+    /// <summary>
+    /// P3-3-Fix 2: opening and checking the ZIP, copying and hashing run in the background – a virus scanner looks at
+    /// every new DLL, and that froze the app for seconds (hang dumps of 05.12. and 06.12.). After 300 ms a small notice
+    /// "Installing plugin …" shows; the window cannot be used meanwhile.
+    /// </summary>
+    internal async Task<bool> AddPluginAsync(string source, Action refresh)
+    {
         var host = _host.Plugins;
+        PluginPackage? package = null;
+        var busy = new UeBar.App.Infrastructure.BusyNotice(this, Loc.Get("Plugins_Installing"));
         try
         {
-            using var package = host.Installer.Open(source);
+            package = await Task.Run(() => host.Installer.Open(source));
             var name = package.Manifest.DisplayName();
+            busy.Pause(); // the question to the user comes without the notice
             if (!PluginTrustDialog.Ask(this, PluginTrustRequest.From(package, source, host.IsChanged(package))))
             {
                 _host.Log.Info(null, $"Plugin '{package.Manifest.Id}' from {Path.GetFileName(source)}: not allowed by the user, not added");
                 UeDialog.Info(this, Loc.F("Plugins_NotAdded", name));
-                return;
+                return false;
             }
+
+            busy.Dispose();
+            busy = new UeBar.App.Infrastructure.BusyNotice(this, Loc.Get("Plugins_Installing"));
 
             // Adding means "I want to use it": on, even if a plugin with this ID was switched off before.
             _host.Settings.SetModuleEnabled(package.Manifest.Id, true);
-            host.Install(package);
+            var installing = package;
+            var files = await Task.Run(() => host.InstallFiles(installing));
+            host.Register(package, files);
+            busy.Dispose();
             refresh();
+            return true;
         }
         catch (PluginException ex)
         {
+            busy.Dispose();
             _host.Log.Warn(null, $"Plugin from {Path.GetFileName(source)} not added: {ex.Message}");
             UeDialog.Warning(this, ex.Message, Loc.Get("Plugins_AddFailed"));
+            return false;
+        }
+        catch (Exception ex)
+        {
+            busy.Dispose();
+            _host.Log.Error(null, "Adding a plugin failed", ex);
+            UeDialog.Warning(this, ex.Message, Loc.Get("Plugins_AddFailed"));
+            return false;
+        }
+        finally
+        {
+            busy.Dispose();
+            package?.Dispose();
         }
     }
 

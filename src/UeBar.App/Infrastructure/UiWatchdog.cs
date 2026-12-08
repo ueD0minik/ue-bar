@@ -241,6 +241,17 @@ internal sealed class UiWatchdog : IDisposable
         _log.Error(null, $"UI thread not responding for {waiting.TotalSeconds:0} s (input is not processed). " +
             $"Tasks queued since start per priority: {string.Join(", ", counts)}");
 
+        // P3-3-Fix 2: when the UI thread answered meanwhile (or Windows is going to sleep and the whole app stood still),
+        // a dump shows only an idle thread – like the one of 06.12. 10:23. Then no dump.
+        lock (_lock)
+        {
+            if (!_clock.HasProbe || _clock.IsSuspended)
+            {
+                _log.Warn(null, "UI thread answered again before the memory dump – no dump (the whole app or Windows was stalled, e.g. going to sleep)");
+                return;
+            }
+        }
+
         Directory.CreateDirectory(_dumpDirectory);
         var path = Path.Combine(_dumpDirectory, $"haenger-{DateTime.Now:yyyyMMdd-HHmmss}-p{Environment.ProcessId}.dmp");
         var started = Stopwatch.GetTimestamp();

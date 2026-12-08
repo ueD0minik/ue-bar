@@ -58,7 +58,8 @@ internal sealed class ChatWindow : Window
             Child = _view,
         };
 
-        _view.CloseRequested += (_, _) => Close();
+        UeBar.App.Infrastructure.SafeWindows.Track(this);
+        _view.CloseRequested += (_, _) => UeBar.App.Infrastructure.SafeWindows.Close(this);
         _view.PasteRequested += (_, text) => _ = PasteAsync(text);
         PreviewKeyDown += (_, e) =>
         {
@@ -71,7 +72,7 @@ internal sealed class ChatWindow : Window
                 }
                 else
                 {
-                    Close();
+                    UeBar.App.Infrastructure.SafeWindows.Close(this);
                 }
             }
         };
@@ -81,8 +82,11 @@ internal sealed class ChatWindow : Window
         Loaded += (_, _) =>
         {
             _idle.Start();
-            Activate();
-            _view.FocusInput();
+            if (ShowActivated)
+            {
+                Activate();
+                _view.FocusInput();
+            }
         };
         Closing += (_, _) => _ui.RememberPlacement(this);
         Closed += (_, _) =>
@@ -90,6 +94,7 @@ internal sealed class ChatWindow : Window
             _idle.Stop();
             _session.Dispose();
             _ui.Closed(this);
+            UeBar.App.Infrastructure.MemoryTrim.Soon("a chat window"); // P3-3-Fix 2: its pictures and answers go back to Windows
         };
     }
 
@@ -100,6 +105,11 @@ internal sealed class ChatWindow : Window
     /// <summary>Brought to the front again (Win+Alt+C with an open chat).</summary>
     public void BringToFront()
     {
+        if (UeBar.App.Infrastructure.SafeWindows.IsClosing(this))
+        {
+            return; // closing right now – a new one opens next time
+        }
+
         if (!IsVisible)
         {
             Show();
@@ -135,9 +145,14 @@ internal sealed class ChatWindow : Window
         // The window goes out of the way first, so the target gets the focus back.
         Hide();
         var ok = await _ui.PasteAsync(text, target);
+        if (UeBar.App.Infrastructure.SafeWindows.IsClosing(this))
+        {
+            return; // closed meanwhile (idle time, exit) – nothing to show again
+        }
+
         if (ok && !_session.IsChat)
         {
-            Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(this);
             return;
         }
 
@@ -155,7 +170,7 @@ internal sealed class ChatWindow : Window
     {
         if (_session.IsIdle(DateTimeOffset.UtcNow))
         {
-            Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(this);
         }
     }
 }

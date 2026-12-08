@@ -1627,4 +1627,13 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   <data name="Chat_OpenWindow" xml:space="preserve">
     <value>Chat öffnen</value>
   </data>
+  <data name="Plugins_Installing" xml:space="preserve">
+    <value>Plugin wird installiert …</value>
+  </data>
+  <data name="Chat_TileFailed" xml:space="preserve">
+    <value>Der Chat ließ sich nicht öffnen – läuft das Plugin?</value>
+  </data>
+  <data name="Chat_AlsoPictures" xml:space="preserve">
+    <value>{0} Bilder in der Zwischenablage – als Bilder anhängen</value>
+  </data>
 </root>

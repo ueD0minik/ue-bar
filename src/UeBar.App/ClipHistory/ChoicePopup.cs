@@ -205,7 +205,7 @@ internal sealed class ChoicePopupHost(Dispatcher dispatcher, IUeLogger log) : IH
 
             _closed = true;
             _host.Closed(this);
-            _window.Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(_window);
             _done.TrySetResult(result);
                 UeBar.App.Infrastructure.MemoryTrim.Soon("the choice popup"); // P2-6-Fix 2: its pictures and the accessibility objects of the caret lookup
         }
@@ -271,13 +271,14 @@ internal sealed class ChoicePopupHost(Dispatcher dispatcher, IUeLogger log) : IH
                 PinInterop.SetExStyle(_hwnd, Win32.WS_EX_TOOLWINDOW, Win32.WS_EX_APPWINDOW);
             };
             window.PreviewKeyDown += OnKeyDown;
-            window.Deactivated += (_, _) =>
+            window.Deactivated += (_, _) => window.Dispatcher.BeginInvoke(() =>
             {
+                // Clicked somewhere else – closed after the activation event, never inside it (P3-3-Fix 2).
                 if (!_busy)
                 {
-                    Close(null); // clicked somewhere else
+                    Close(null);
                 }
-            };
+            });
             return window;
         }
 

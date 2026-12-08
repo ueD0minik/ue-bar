@@ -118,7 +118,7 @@ internal sealed class PluginSandbox : IDisposable
     }
 
     /// <summary>A host like the app creates it. <paramref name="list"/> null = the bundled folder as it is now counts as genuine.</summary>
-    public PluginHost Host(BundledPluginList? list = null, Version? api = null, TimeSpan? timeout = null, bool portable = false) => new(
+    public PluginHost Host(BundledPluginList? list = null, Version? api = null, TimeSpan? timeout = null, bool portable = false, PluginHashCache? cache = null) => new(
         new PluginHostOptions
         {
             BundledDirectory = Bundled,
@@ -128,6 +128,7 @@ internal sealed class PluginSandbox : IDisposable
             PortableCacheDirectory = portable ? Cache : null,
             ApiVersion = api ?? UeBar.Sdk.CoreApiVersion.Version,
             LoadTimeout = timeout ?? TimeSpan.FromSeconds(15),
+            HashCache = cache ?? PluginHashCache.None,
         },
         State,
         new PluginTrustStore(TrustFile, Log),

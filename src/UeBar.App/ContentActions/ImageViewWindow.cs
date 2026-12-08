@@ -45,14 +45,22 @@ internal sealed class ImageViewWindow : Window
                 MaxHeight = area.Height * 0.9,
             },
         };
-        MouseLeftButtonUp += (_, _) => Close();
+        // P3-3-Fix 2: a click or a key closes it, and losing the focus too – but that comes again while it closes
+        // ("Visibility cannot be set … while a Window is closing"): closing goes through SafeWindows, later and once.
+        UeBar.App.Infrastructure.SafeWindows.Track(this);
+        MouseLeftButtonUp += (_, _) => UeBar.App.Infrastructure.SafeWindows.CloseLater(this);
         KeyDown += (_, e) =>
         {
             if (e.Key is Key.Escape or Key.Enter or Key.Space)
             {
-                Close();
+                UeBar.App.Infrastructure.SafeWindows.CloseLater(this);
             }
         };
-        Deactivated += (_, _) => Close();
+        Deactivated += (_, _) => UeBar.App.Infrastructure.SafeWindows.CloseLater(this);
+        Closed += (_, _) =>
+        {
+            Content = null;
+            UeBar.App.Infrastructure.MemoryTrim.Soon("the image view"); // the full-size picture is native memory
+        };
     }
 }

@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.10.2 – Word pictures, the small chat tile, no crash on closing, no hang when adding a plugin, memory
+
+Bug fixes; plugin interface unchanged (1.9, the SDK package is not attached again).
+
+### Fixed
+- **The small chat tile (one row) showed no field.** The tile left the chat element out of its elements when it was
+  not the big chat (since 1.10.0) – so there was nothing to type into and no click could reach the chat. Now the field,
+  "Send" and "Open chat" are there; if the chat cannot open, a notice and a log line say so.
+- **Word text with pictures attached only one picture** – it was Word's picture of the whole selection. Now the hint
+  says "2 pictures on the clipboard – attach them as images" and a click attaches every single picture in the order of
+  the document: from `HTML Format` (local `file:` pictures such as Word's temporary `clip_image…` copies and `data:`
+  pictures; Word's second, VML copy of each picture is left out), otherwise from the RTF (`\pict` with PNG or JPEG).
+  Text with HTML/RTF but without pictures gets no hint any more (the bitmap was only a picture of the text). Nothing is
+  loaded from the network, nothing is stored; limits as for every attachment.
+- **"Visibility cannot be set … while a Window is closing"** on the UI thread after using the chat: the image view
+  closed on a click and again in its own `Deactivated`, which comes while it closes. Windows now close through one
+  helper: never inside an (de)activation event (later through the dispatcher), never twice, a closing window is never
+  shown again – image view, chat window, choice popup, pins, the new busy notice.
+- **The app hung for seconds when adding a plugin** (hang dumps of 05.12. 17:41 and 06.12. 13:20: `AddPlugin →
+  PluginInstaller.Open → PluginInspector.Check → File.OpenRead` on the UI thread while the virus scanner looked at the new
+  DLL). Opening, checking and copying now run in the background; after 300 ms a small "Installing plugin …" shows.
+- **The start right after adding a plugin took 11 s** (`claude: checksums` 10 s): the update was moved into place at
+  the start and all its files were opened again under the new path. The checksums and the check of a new plugin are now
+  kept while it is installed, and move along with the folder – the start after it opens no new file.
+- The hang watchdog writes no memory dump when the UI thread answers before the dump starts (the dump of 06.12. 10:23
+  showed only an idle thread – Windows was going to sleep).
+- **Memory:** after a chat answer, a closed chat window or image view, a forgotten chat in a tile and after the start the
+  app gives freed memory back (the clean-up that screenshots already had); pictures in the chat are decoded once, not
+  with every turn.
+
+### Tests
+- Word with 0, 1 and 2 pictures, RTF pictures (metafile copies left out), a browser selection (`data:` yes, network no);
+  the small tile through WPF's input chain (keys typed and Enter through the input manager, the button through UI
+  Automation) opens the chat window with the question; windows opened, switched and closed quickly – also closing from
+  their own closing – throw nothing; adding a plugin update keeps its checksums for the next start (no file opened);
+  20 chat windows with pictures and 10 chats in tiles are freed again, the process grows by about 1 MB. 1022 tests.
+
 ## 1.10.1 – Pictures by Ctrl+V, content shown at once, chat in any tab, one list of actions
 
 Bug fixes and improvements; plugin interface unchanged (1.9, SDK package 1.9.0 – not attached again).

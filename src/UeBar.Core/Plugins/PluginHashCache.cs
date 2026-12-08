@@ -32,6 +32,33 @@ public sealed class PluginHashCache
         _log = log;
     }
 
+    /// <summary>Note "the entry assembly passed the check against this interface version".</summary>
+    public const string EntryCheckNote = "sdk";
+
+    /// <summary>
+    /// P3-3-Fix 2: the files of <paramref name="from"/> are now in <paramref name="to"/> (a folder moved on the same
+    /// drive keeps size and times) – their entries move along.
+    /// </summary>
+    public void MoveDirectory(string from, string to)
+    {
+        if (Disabled)
+        {
+            return;
+        }
+
+        var source = Path.GetFullPath(from).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var target = Path.GetFullPath(to).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        lock (_lock)
+        {
+            foreach (var key in _entries.Keys.Where(k => k.StartsWith(source, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                _entries[target + key[source.Length..]] = _entries[key];
+                _entries.Remove(key);
+                _changed = true;
+            }
+        }
+    }
+
     /// <summary>For tests: no cache at all, every call hashes.</summary>
     public static PluginHashCache None { get; } = new(null) { Disabled = true };
 

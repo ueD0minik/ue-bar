@@ -182,6 +182,32 @@ public sealed class PluginInstallerTests
     }
 
     [Fact]
+    public async Task An_update_is_hashed_while_installing_and_the_start_after_it_opens_no_new_file()
+    {
+        // P3-3-Fix 2: the start after "Add plugin" took 10 s for the checksums of the new files (virus scanner).
+        using var box = new PluginSandbox();
+        var cacheFile = Path.Combine(box.Root, "plugin-hashes.json");
+        box.Add(box.User, "hello", version: "1.0.0");
+        var cache = new PluginHashCache(cacheFile);
+        var host = box.Host(cache: cache);
+        var old = Assert.Single(host.Discover());
+        old.State = PluginState.Loaded; // as if running (really loading would lock its DLL in this process)
+        var source = box.Add(Path.Combine(box.Root, "downloads"), "hello", version: "1.1.0");
+        using (var package = host.Installer.Open(source))
+        {
+            var files = await Task.Run(() => host.InstallFiles(package)); // the app does this in the background
+            Assert.True(files.ReplacesLoaded);
+            host.Register(package, files);
+        }
+
+        var next = new PluginHashCache(cacheFile);
+        var plugin = Assert.Single(box.Host(cache: next).Discover());
+        Assert.Equal(("1.1.0", PluginState.Pending), (plugin.Manifest!.Version, plugin.State));
+        Assert.Equal(0, next.Stats.Misses); // checksums and the check came from the cache – no new file was opened
+        Assert.Contains(box.Log.Entries, e => e.Message.Contains("Plugin update applied", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Folder_can_be_added_too()
     {
         using var box = new PluginSandbox();

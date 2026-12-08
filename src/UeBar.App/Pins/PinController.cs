@@ -354,7 +354,7 @@ internal sealed class PinController : IDisposable
         _glow.Forget(id);
         if (_windows.Remove(id, out var window))
         {
-            window.Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(window);
         }
     }
 
@@ -869,7 +869,7 @@ internal sealed class PinController : IDisposable
         _fullscreenTimer.Stop();
         foreach (var window in _windows.Values.ToList())
         {
-            window.Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(window);
         }
 
         _windows.Clear();

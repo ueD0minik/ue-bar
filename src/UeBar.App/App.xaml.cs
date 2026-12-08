@@ -461,6 +461,7 @@ public partial class App : Application
             _heartbeat = new Heartbeat(_registry, _log, location);
             _heartbeat.Start();
             Step("extras, settings, tray");
+            UeBar.App.Infrastructure.MemoryTrim.Soon("the start"); // P3-3-Fix 2: what the start needed only once goes back to Windows
             _log.Info(null, $"Start finished (ue Bar {AppInfo.Version}{(AppInfo.IsPortable ? ", portable" : "")}) after {(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalSeconds:0.0} s: {string.Join(", ", steps)}");
             _watchdog?.StartupFinished(); // P2-6-Fix 2: hang dumps only after the start
 

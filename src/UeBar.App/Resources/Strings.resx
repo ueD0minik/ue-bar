@@ -1627,4 +1627,13 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   <data name="Chat_OpenWindow" xml:space="preserve">
     <value>Open chat</value>
   </data>
+  <data name="Plugins_Installing" xml:space="preserve">
+    <value>Installing plugin …</value>
+  </data>
+  <data name="Chat_TileFailed" xml:space="preserve">
+    <value>The chat could not open – is the plugin running?</value>
+  </data>
+  <data name="Chat_AlsoPictures" xml:space="preserve">
+    <value>{0} pictures on the clipboard – attach them as images</value>
+  </data>
 </root>

@@ -168,7 +168,7 @@ public sealed class PluginHost
         _enabled = enabled;
         _trust = trust;
         _log = log ?? NullLogger.Instance;
-        Installer = new PluginInstaller(options.UserDirectory, IsBundledId, options.ApiVersion, _log);
+        Installer = new PluginInstaller(options.UserDirectory, IsBundledId, options.ApiVersion, _log) { HashCache = options.HashCache };
     }
 
     /// <summary>Opens and checks plugin packages (ZIP/folder) for <see cref="Install"/>.</summary>
@@ -207,13 +207,28 @@ public sealed class PluginHost
     /// the permission is remembered with the checksum. The plugin is loaded on the next start; if a
     /// plugin with this ID is loaded right now, the new version replaces it then.
     /// </summary>
-    public PluginInfo Install(PluginPackage package)
+    public PluginInfo Install(PluginPackage package) => Register(package, InstallFiles(package));
+
+    /// <summary>
+    /// P3-3-Fix 2: the file work of <see cref="Install"/> – copying, checksums for the next start. Slow when a virus
+    /// scanner looks at the new files, so the app calls it in the background and then <see cref="Register"/>.
+    /// </summary>
+    public (string Target, bool ReplacesLoaded) InstallFiles(PluginPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
         var id = package.Manifest.Id;
         var existing = _plugins.FirstOrDefault(p => p.Origin == PluginOrigin.Installed && !p.IsDuplicate && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
         var loaded = existing?.State == PluginState.Loaded;
-        var target = Installer.Install(package, replacesLoaded: loaded);
+        return (Installer.Install(package, replacesLoaded: loaded), loaded);
+    }
+
+    /// <summary>The second half of <see cref="Install"/>: the permission and the list of plugins (on the app's thread).</summary>
+    public PluginInfo Register(PluginPackage package, (string Target, bool ReplacesLoaded) files)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        var id = package.Manifest.Id;
+        var existing = _plugins.FirstOrDefault(p => p.Origin == PluginOrigin.Installed && !p.IsDuplicate && string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+        var (target, loaded) = files;
         _trust.Set(id, package.Hash, allowed: true, package.Manifest.DisplayName(), package.Manifest.Version);
         if (loaded)
         {
@@ -277,8 +292,8 @@ public sealed class PluginHost
 
         // P2-5-Fix 2: if discovering takes long, say which step it is in (once after 3 s, once after 10 s).
         using var busy = new Timer(_ => _log.Info(null, $"Startup: plugin discovery still busy after {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalSeconds:0} s – now: {Volatile.Read(ref _currentStep)}"), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(7));
-        Step(null, "pending removals and updates", () => PluginInstaller.ApplyPending(_options.UserDirectory, _log));
         Step(null, "checksum cache read", _options.HashCache.Load);
+        Step(null, "pending removals and updates", () => PluginInstaller.ApplyPending(_options.UserDirectory, _log, _options.HashCache));
 
         var found = new List<PluginInfo>();
         var bundled = Step(null, "bundled folders listed", () => BundledFolders().ToList());
@@ -526,7 +541,7 @@ public sealed class PluginHost
     private string _currentStep = "";
 
     /// <summary>Note in the checksum cache: the entry assembly passed <see cref="PluginInspector.Check"/> (value: its SDK version).</summary>
-    private const string EntryCheckNote = "sdk";
+    private const string EntryCheckNote = PluginHashCache.EntryCheckNote;
 
     /// <summary>A step of discovering longer than this is written to the log also without Debug (P2-5-Fix 2).</summary>
     private static readonly TimeSpan SlowStep = TimeSpan.FromSeconds(1);

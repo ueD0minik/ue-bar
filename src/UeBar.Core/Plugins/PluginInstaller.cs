@@ -30,6 +30,9 @@ public sealed class PluginPackage : IDisposable
     /// <summary>Checksum of the code files – the same the installed plugin will have.</summary>
     public string Hash { get; }
 
+    /// <summary>P3-3-Fix 2: the interface version the entry assembly was checked against (kept for the next start).</summary>
+    public Version? CheckedSdk { get; internal init; }
+
     public void Dispose()
     {
         if (_temporary is not null)
@@ -55,6 +58,13 @@ public sealed class PluginInstaller
     private readonly Version _api;
     private readonly Func<string, bool> _isBundledId;
     private readonly IUeLogger _log;
+
+    /// <summary>
+    /// P3-3-Fix 2: the start's checksum cache. A new plugin is hashed and checked once while it is installed (in the
+    /// background) – the next start finds it in the cache and does not open the new files again (every open of a new
+    /// DLL makes the virus scanner look at it; that took 10 s on the start after adding a plugin).
+    /// </summary>
+    public PluginHashCache HashCache { get; init; } = PluginHashCache.None;
 
     public PluginInstaller(string userDirectory, Func<string, bool>? isBundledId = null, Version? apiVersion = null, IUeLogger? log = null)
     {
@@ -106,8 +116,8 @@ public sealed class PluginInstaller
             }
 
             PluginInspector.ThrowIfIncompatible(manifest.SdkVersion, _api);
-            PluginInspector.Check(entry, _api);
-            var package = new PluginPackage(manifest, directory, PluginHash.Of(directory), temporary);
+            var checkedSdk = PluginInspector.Check(entry, _api);
+            var package = new PluginPackage(manifest, directory, PluginHash.Of(directory), temporary) { CheckedSdk = checkedSdk };
             temporary = null;
             return package;
         }
@@ -159,7 +169,27 @@ public sealed class PluginInstaller
             throw new PluginException(CoreText.T.Format("Plugin_InstallFailed", ex.Message), inner: ex);
         }
 
+        Remember(replacesLoaded ? Path.Combine(_userDirectory, StagedFolder, id) : target, package);
         return target;
+    }
+
+    /// <summary>The checksums and the check of the copied files go into the cache now (P3-3-Fix 2).</summary>
+    private void Remember(string directory, PluginPackage package)
+    {
+        try
+        {
+            PluginHash.Files(directory, HashCache);
+            if (package.CheckedSdk is { } sdk)
+            {
+                HashCache.SetNote(Path.Combine(directory, package.Manifest.EntryAssembly), PluginHashCache.EntryCheckNote, $"{sdk.Major}.{sdk.Minor}");
+            }
+
+            HashCache.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Debug(null, $"Plugin '{package.Manifest.Id}': checksums not kept for the next start ({ex.Message})");
+        }
     }
 
     /// <summary>
@@ -209,7 +239,7 @@ public sealed class PluginInstaller
     public bool IsStaged(string id) => System.IO.Directory.Exists(Path.Combine(_userDirectory, StagedFolder, id));
 
     /// <summary>Start of the app, before anything is loaded: delete marked folders, move staged updates into place.</summary>
-    public static void ApplyPending(string userDirectory, IUeLogger log)
+    public static void ApplyPending(string userDirectory, IUeLogger log, PluginHashCache? cache = null)
     {
         try
         {
@@ -247,6 +277,7 @@ public sealed class PluginInstaller
                     }
 
                     System.IO.Directory.Move(staged, target);
+                    cache?.MoveDirectory(staged, target); // P3-3-Fix 2: same files, new place – no new checksums
                     log.Info(null, $"Plugin update applied: {target}");
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

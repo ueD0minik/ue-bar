@@ -259,8 +259,9 @@ internal sealed class TileViewModel : ObservableObject, IDisposable
         }
 
         // 2x1: only the first element (e.g. brightness); 2x2 and larger: all.
-        var rest = snapshot.Where(e => e is not ChatElement).ToArray();
-        var visible = chat is not null ? [] : Size.Rows <= 1 ? rest.Take(1) : rest;
+        // P3-3-Fix 2: in a tile of one row the chat is a normal element (the small chat) – 1.10.1 left it out here, so the
+        // small chat tile showed no field at all and nothing could reach the chat.
+        IEnumerable<TileElement> visible = chat is not null ? [] : Size.Rows <= 1 ? snapshot.Take(1) : snapshot;
         VisibleElements.Clear();
         foreach (var element in visible)
         {

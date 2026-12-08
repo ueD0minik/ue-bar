@@ -196,6 +196,178 @@ internal static class ChatImages
         }
     }
 
+    /// <summary>
+    /// P3-3-Fix 2: the single pictures of a document selection (Word, a browser) – from <c>HTML Format</c> (local
+    /// <c>file:</c> pictures and <c>data:</c> URLs, in the order of the document; Word's second, VML copy of every picture
+    /// is left out), otherwise from the RTF (<c>\pict</c> with PNG or JPEG). Nothing is loaded from the network.
+    /// <paramref name="described"/> = the data has HTML or RTF at all: then their pictures are the truth (none = the text
+    /// had no pictures – the bitmap is only a picture of the text); without either the caller may take the one bitmap.
+    /// </summary>
+    public static IReadOnlyList<byte[]> DocumentPictures(IDataObject data, out bool described)
+    {
+        described = false;
+        try
+        {
+            if (data.GetDataPresent(DataFormats.Html, false) && data.GetData(DataFormats.Html, false) is string html && html.Length > 0)
+            {
+                described = true;
+                var fromHtml = HtmlPictures(html);
+                if (fromHtml.Count > 0)
+                {
+                    return fromHtml;
+                }
+            }
+
+            if (data.GetDataPresent(DataFormats.Rtf, false) && data.GetData(DataFormats.Rtf, false) is string rtf && rtf.Length > 0)
+            {
+                described = true;
+                return RtfPictures(rtf);
+            }
+        }
+        catch (Exception ex) when (ex is COMException or ExternalException or InvalidOperationException or OutOfMemoryException)
+        {
+            return [];
+        }
+
+        return [];
+    }
+
+    /// <summary>Pictures of an HTML fragment: <c>&lt;img src&gt;</c> with a local file or a <c>data:</c> URL, in order, each once.</summary>
+    internal static IReadOnlyList<byte[]> HtmlPictures(string html)
+    {
+        var options = System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline;
+        var timeout = TimeSpan.FromSeconds(1);
+
+        // Word writes every picture twice: as VML for itself (<!--[if gte vml 1]> … <v:imagedata src=…>) and as <img> for others.
+        var plain = System.Text.RegularExpressions.Regex.Replace(html, "<!--\\[if gte vml 1\\]>.*?<!\\[endif\\]-->", "", options, timeout);
+        var result = new List<byte[]>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(plain, "<img\\b[^>]*?\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']", options, timeout))
+        {
+            if (result.Count >= ChatLimits.MaxImages)
+            {
+                break;
+            }
+
+            var source = System.Net.WebUtility.HtmlDecode(match.Groups[1].Value.Trim());
+            if (!seen.Add(source))
+            {
+                continue;
+            }
+
+            if (source.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            {
+                var comma = source.IndexOf(',', StringComparison.Ordinal);
+                if (comma > 0 && source[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        result.Add(Convert.FromBase64String(source[(comma + 1)..]));
+                    }
+                    catch (FormatException)
+                    {
+                        // not a picture after all
+                    }
+                }
+
+                continue;
+            }
+
+            // Only a local picture file (Word's temporary copies) – never the network.
+            if (Uri.TryCreate(source, UriKind.Absolute, out var uri) && uri.IsFile && IsImageFile(uri.LocalPath)
+                && new FileInfo(uri.LocalPath) is { Exists: true } file && file.Length <= MaxFileBytes)
+            {
+                try
+                {
+                    result.Add(File.ReadAllBytes(file.FullName));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // gone or locked – left out
+                }
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Pictures of RTF: every <c>\pict</c> with <c>\pngblip</c> or <c>\jpegblip</c> (Word's metafile copies are left out), in order.</summary>
+    internal static IReadOnlyList<byte[]> RtfPictures(string rtf)
+    {
+        var result = new List<byte[]>();
+        var index = 0;
+        while (result.Count < ChatLimits.MaxImages && (index = rtf.IndexOf("\\pict", index, StringComparison.Ordinal)) >= 0)
+        {
+            index += 5;
+            var end = index;
+            var isPicture = false;
+
+            // Control words up to the hex data: \pngblip or \jpegblip mark a picture we can use.
+            while (end < rtf.Length && !IsHex(rtf[end]))
+            {
+                if (rtf[end] == '\\')
+                {
+                    var wordEnd = end + 1;
+                    while (wordEnd < rtf.Length && (char.IsLetterOrDigit(rtf[wordEnd]) || rtf[wordEnd] == '-'))
+                    {
+                        wordEnd++;
+                    }
+
+                    var word = rtf[(end + 1)..wordEnd];
+                    if (word is "pngblip" or "jpegblip")
+                    {
+                        isPicture = true;
+                    }
+
+                    end = wordEnd;
+                    continue;
+                }
+
+                if (rtf[end] == '{')
+                {
+                    // a nested group (e.g. \*\blipuid) – skipped as a whole
+                    var depth = 0;
+                    do
+                    {
+                        depth += rtf[end] == '{' ? 1 : rtf[end] == '}' ? -1 : 0;
+                        end++;
+                    }
+                    while (end < rtf.Length && depth > 0);
+                    continue;
+                }
+
+                if (rtf[end] == '}')
+                {
+                    break;
+                }
+
+                end++;
+            }
+
+            var hex = new System.Text.StringBuilder();
+            while (end < rtf.Length && rtf[end] != '}')
+            {
+                if (IsHex(rtf[end]))
+                {
+                    hex.Append(rtf[end]);
+                }
+
+                end++;
+            }
+
+            index = end;
+            if (isPicture && hex.Length >= 16 && hex.Length % 2 == 0 && hex.Length / 2 <= MaxFileBytes)
+            {
+                result.Add(Convert.FromHexString(hex.ToString()));
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsHex(char c) => char.IsAsciiHexDigit(c);
+
+
     public static PreparedImage FromFile(string path)
     {
         try

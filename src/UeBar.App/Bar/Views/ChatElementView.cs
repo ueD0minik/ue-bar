@@ -220,7 +220,10 @@ internal static class ChatTiles
             return;
         }
 
-        service.ForgetIdleEmbedded(DateTimeOffset.UtcNow);
+        if (service.ForgetIdleEmbedded(DateTimeOffset.UtcNow) > 0)
+        {
+            UeBar.App.Infrastructure.MemoryTrim.Soon("a forgotten chat"); // P3-3-Fix 2
+        }
         if (service.EmbeddedWithContent == 0)
         {
             _timer?.Stop();
@@ -303,12 +306,23 @@ internal sealed class CompactChat : Grid
         return Open(text);
     }
 
-    private bool Open(string? question) => _service.Run(null, _moduleId, _element.ActionId, ContentItem.Empty, new ContentActionStart
+    private bool Open(string? question)
     {
-        Origin = ContentOrigin.Chat,
-        Question = question,
-        AttachOnly = true,
-    });
+        // P3-3-Fix 2: never silently nothing – a line in the log, and a notice when the chat cannot open.
+        var opened = _service.Run(null, _moduleId, _element.ActionId, ContentItem.Empty, new ContentActionStart
+        {
+            Origin = ContentOrigin.Chat,
+            Question = question,
+            AttachOnly = true,
+        });
+        ChatTiles.Log?.Info(_moduleId, $"Small chat tile: {(question is null ? "open chat" : $"question ({question.Length} chars)")} → {(opened ? "chat window" : "could not open")}");
+        if (!opened)
+        {
+            ChatTiles.Host?.Toast(Localization.Loc.Get("Chat_TileFailed"));
+        }
+
+        return opened;
+    }
 
     private static Button Button(string icon, string tip, Func<bool> click)
     {

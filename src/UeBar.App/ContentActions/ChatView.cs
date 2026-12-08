@@ -59,13 +59,14 @@ internal sealed class ChatView : UserControl
     private readonly WrapPanel _quickActions = new() { Margin = new Thickness(14, 0, 14, 4) };
     private readonly WrapPanel _attachments = new() { Margin = new Thickness(14, 0, 14, 4) };
     private readonly Button _pictureHint;
-    private PreparedImage? _hintPicture;
+    private IReadOnlyList<PreparedImage> _hintPictures = [];
     private DispatcherTimer? _hintTimer;
     private readonly ComboBox _options;
     private readonly TextBox _input;
     private readonly TextBlock _placeholder;
     private readonly StackPanel _toolSteps = new();
     private bool _renderPending;
+    private bool _wasRunning;
     private bool _dirty = true;
     private bool _updatingOptions;
     private int _shownTurns = -1;
@@ -353,6 +354,14 @@ internal sealed class ChatView : UserControl
 
     private void OnSessionChanged(object? sender, EventArgs e)
     {
+        // P3-3-Fix 2: an answer finished (big buffers of pictures and text are free now) – memory goes back soon.
+        var running = _session.IsRunning;
+        if (_wasRunning && !running)
+        {
+            UeBar.App.Infrastructure.MemoryTrim.Soon("a chat answer");
+        }
+
+        _wasRunning = running;
         _dirty = true;
         if (_renderPending)
         {
@@ -642,8 +651,18 @@ internal sealed class ChatView : UserControl
                 InsertText(ChatImages.Text(data) ?? "");
                 if (decision.Kind == ChatPasteKind.TextWithImageHint)
                 {
-                    // The picture is read now (the clipboard may change) and kept in memory only while the hint shows.
-                    ShowPictureHint(ChatImages.ReadPicture(data));
+                    // P3-3-Fix 2: the single pictures of the document (Word, a browser), read now – the clipboard may change –
+                    // and kept in memory only while the hint shows. The picture of the whole selection only when the data
+                    // says nothing about its pictures (no HTML, no RTF).
+                    var pictures = ChatImages.DocumentPictures(data, out var described);
+                    IReadOnlyList<PreparedImage> prepared = described
+                        ? [.. pictures.Select(ChatImages.FromBytes).Where(p => p.Png is not null)]
+                        : ChatImages.ReadPicture(data) is { Png: not null } one ? [one] : [];
+                    ShowPictureHint(prepared);
+                    if (prepared.Count == 0)
+                    {
+                        decision = decision with { Kind = ChatPasteKind.Text };
+                    }
                 }
 
                 break;
@@ -665,12 +684,17 @@ internal sealed class ChatView : UserControl
         _input.CaretIndex = start + text.Length;
     }
 
-    private void ShowPictureHint(PreparedImage? picture)
+    private void ShowPictureHint(IReadOnlyList<PreparedImage> pictures)
     {
-        _hintPicture = picture?.Png is not null ? picture : null;
-        _pictureHint.Visibility = _hintPicture is null ? Visibility.Collapsed : Visibility.Visible;
+        _hintPictures = [.. pictures.Where(p => p.Png is not null).Take(ChatLimits.MaxImages)];
+        _pictureHint.Visibility = _hintPictures.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (((StackPanel)_pictureHint.Content).Children.OfType<TextBlock>().LastOrDefault() is { } label)
+        {
+            label.Text = _hintPictures.Count > 1 ? Loc.F("Chat_AlsoPictures", _hintPictures.Count) : Loc.Get("Chat_AlsoPicture");
+        }
+
         _hintTimer?.Stop();
-        if (_hintPicture is null)
+        if (_hintPictures.Count == 0)
         {
             return;
         }
@@ -681,21 +705,20 @@ internal sealed class ChatView : UserControl
         _hintTimer.Start();
     }
 
-    private void OnHintTimeout(object? sender, EventArgs e) => ShowPictureHint(null);
+    private void OnHintTimeout(object? sender, EventArgs e) => ShowPictureHint([]);
 
-    /// <summary>The hint "also a picture" was clicked: the picture becomes an attachment.</summary>
-    internal bool AttachHintPicture()
+    /// <summary>The hint was clicked: every picture of it becomes an attachment, in the order of the document.</summary>
+    internal int AttachHintPicture()
     {
-        if (_hintPicture is not { } picture)
-        {
-            return false;
-        }
-
-        ShowPictureHint(null);
-        var added = AttachPrepared(picture, null);
+        var pictures = _hintPictures;
+        ShowPictureHint([]);
+        var added = pictures.Count(p => AttachPrepared(p, null));
         FocusInput();
         return added;
     }
+
+    /// <summary>How many pictures the hint would attach (tests).</summary>
+    internal int PictureHintCount => _hintPictures.Count;
 
     /// <summary>The hint "also a picture" shows (tests).</summary>
     internal bool PictureHintShown => _pictureHint.Visibility == Visibility.Visible;
@@ -892,9 +915,18 @@ internal sealed class ChatView : UserControl
         return block;
     }
 
+    /// <summary>P3-3-Fix 2: each picture is decoded once per size – the history is drawn anew with every turn.</summary>
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], Dictionary<int, System.Windows.Media.Imaging.BitmapImage?>> _thumbs = new();
+
     private FrameworkElement ImageThumb(byte[] png, int height)
     {
-        var image = ChatImages.Thumbnail(png, height * 2);
+        var sizes = _thumbs.GetOrCreateValue(png);
+        if (!sizes.TryGetValue(height, out var image))
+        {
+            image = ChatImages.Thumbnail(png, height * 2);
+            sizes[height] = image;
+        }
+
         var button = new Button
         {
             Style = StyleOf("BarButton"),

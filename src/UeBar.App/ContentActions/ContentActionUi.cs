@@ -163,7 +163,7 @@ internal sealed class ContentActionUi : IHostContentActionUi, IChatHost
     {
         foreach (var window in _open.ToList())
         {
-            window.Close();
+            UeBar.App.Infrastructure.SafeWindows.Close(window);
         }
     }
 
@@ -196,10 +196,9 @@ internal sealed class ContentActionUi : IHostContentActionUi, IChatHost
         }
         finally
         {
-            if (wasVisible)
+            if (wasVisible && UeBar.App.Infrastructure.SafeWindows.Show(hide!))
             {
-                hide!.Show();
-                hide.Activate();
+                hide!.Activate();
             }
         }
     }
