@@ -20,8 +20,9 @@ public sealed class Contract19Tests
     [Fact]
     public void Contract_is_1_9()
     {
-        Assert.Equal(new Version(1, 9), CoreApiVersion.Version);
-        Assert.Equal("1.9", CoreApiVersion.Text);
+        Assert.Equal(1, CoreApiVersion.Major);
+        Assert.True(CoreApiVersion.Minor >= 9);
+        Assert.True(CoreApiVersion.Supports(new Version(1, 9)));
         Assert.True(CoreApiVersion.Supports(new Version(1, 8)));
     }
 

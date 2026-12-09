@@ -249,4 +249,22 @@
   <data name="Timer_SoundFileFilter" xml:space="preserve">
     <value>Töne</value>
   </data>
+  <data name="Tool_TimerStart" xml:space="preserve">
+    <value>Timer starten ({0})</value>
+  </data>
+  <data name="Tool_TimerList" xml:space="preserve">
+    <value>Timer gelesen</value>
+  </data>
+  <data name="Tool_TimerStop" xml:space="preserve">
+    <value>Timer {0} stoppen</value>
+  </data>
+  <data name="ToolLabel_StartATimer" xml:space="preserve">
+    <value>Timer starten</value>
+  </data>
+  <data name="ToolLabel_ReadTimers" xml:space="preserve">
+    <value>Timer lesen</value>
+  </data>
+  <data name="ToolLabel_StopATimer" xml:space="preserve">
+    <value>Timer stoppen</value>
+  </data>
 </root>

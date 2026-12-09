@@ -102,7 +102,7 @@ public sealed partial class OcrQualityTests(ITestOutputHelper output)
         var after = ErrorRate(expected, m.Outcome.Formatted(OcrTextFormat.Lines));
         output.WriteLine($"{picture,-16} before {before,5:0.0} | after {after,5:0.0} wrong words per 100 | {m.Ms} ms");
         Assert.True(after <= before, $"{picture}: {after:0.0} now, {before:0.0} before");
-        Assert.True(m.Ms < 1000, $"{picture}: {m.Ms} ms");
+        Assert.True(m.Ms < OcrTime.LimitMs, $"{picture}: {m.Ms} ms (limit {OcrTime.LimitMs} ms)");
     }
 
     /// <summary>
@@ -178,4 +178,14 @@ public sealed partial class OcrQualityTests(ITestOutputHelper output)
         Assert.Equal(100.0 / 3, ErrorRate("in 1,1 s", "in s"), 3);
         Assert.Equal(0, ErrorRate("„to achieve – erreichen“", "\"to achieve - erreichen\""));
     }
+}
+
+/// <summary>
+/// Time limit of one OCR run (P3-4, planning 08.12.): under 1 s on its own; in a run over every test project (several
+/// projects side by side, <c>UEBAR_TEST_UNDER_LOAD</c> from <c>build/test.ps1</c>) 3 s – the test stays, it must not turn
+/// red by chance.
+/// </summary>
+internal static class OcrTime
+{
+    public static int LimitMs => Environment.GetEnvironmentVariable("UEBAR_TEST_UNDER_LOAD") == "1" ? 3000 : 1000;
 }

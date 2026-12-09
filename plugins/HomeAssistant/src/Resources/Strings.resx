@@ -810,4 +810,40 @@
   <data name="State_Light_OnPercent" xml:space="preserve">
     <value>On · {0:0} %</value>
   </data>
+  <data name="Tool_Devices" xml:space="preserve">
+    <value>Read the Home Assistant devices</value>
+  </data>
+  <data name="Tool_TurnOn" xml:space="preserve">
+    <value>Turn on “{0}”</value>
+  </data>
+  <data name="Tool_TurnOff" xml:space="preserve">
+    <value>Turn off “{0}”</value>
+  </data>
+  <data name="Tool_Toggle" xml:space="preserve">
+    <value>Switch “{0}”</value>
+  </data>
+  <data name="Tool_Brightness" xml:space="preserve">
+    <value>Set “{0}” to {1} %</value>
+  </data>
+  <data name="Tool_Temperature" xml:space="preserve">
+    <value>Set “{0}” to {1} °</value>
+  </data>
+  <data name="Tool_HvacMode" xml:space="preserve">
+    <value>Set “{0}” to mode {1}</value>
+  </data>
+  <data name="Tool_Volume" xml:space="preserve">
+    <value>Set the volume of “{0}” to {1} %</value>
+  </data>
+  <data name="Tool_Activate" xml:space="preserve">
+    <value>Run “{0}”</value>
+  </data>
+  <data name="Tool_Media" xml:space="preserve">
+    <value>Control media on “{0}”</value>
+  </data>
+  <data name="ToolLabel_HomeAssistantReadDevices" xml:space="preserve">
+    <value>Home Assistant: read devices</value>
+  </data>
+  <data name="ToolLabel_HomeAssistantControlDevices" xml:space="preserve">
+    <value>Home Assistant: control devices</value>
+  </data>
 </root>

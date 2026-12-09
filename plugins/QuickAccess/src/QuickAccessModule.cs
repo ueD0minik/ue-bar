@@ -493,7 +493,16 @@ public sealed partial class QuickAccessModule :
 
     private void PublishOnBus(IModuleBus bus)
     {
-        bus.PublishAction("quickaccess.open", (call, _) =>
+        bus.PublishDescribedAction("quickaccess.list", (_, _) => Task.FromResult<JsonNode?>(new JsonObject
+        {
+            ["entries"] = new JsonArray([.. Entries.Select(e => (JsonNode?)new JsonObject { ["id"] = e.Id, ["name"] = e.Name, ["kind"] = e.Kind.ToString().ToLowerInvariant() })]),
+        }), new BusActionDescription("List the user's quick access entries (apps, files, folders, web pages, commands): id, name, kind.", AgentToolKind.Read)
+        {
+            Label = T.Get("ToolLabel_ListQuickAccessEntries", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_ListQuickAccessEntries", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            DescribeCall = _ => T["Tool_List"],
+        });
+        bus.PublishDescribedAction("quickaccess.open", (call, _) =>
         {
             var id = (call.Arguments as JsonObject)?["id"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : null;
             if (id is null || FindEntry(id) is null)
@@ -505,6 +514,12 @@ public sealed partial class QuickAccessModule :
             return error is null
                 ? Task.FromResult<JsonNode?>(new JsonObject { ["started"] = true })
                 : throw new InvalidOperationException(error);
-        }, "Open an entry of the quick access settings: { \"id\" } (the entry's ID)");
+        }, new BusActionDescription("Open a quick access entry (id from quickaccess_list).", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_OpenAQuickAccessEntry", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_OpenAQuickAccessEntry", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("id", AgentParameterType.String, "Entry id") { Required = true, MaxLength = 100 }],
+            DescribeCall = args => T.Format("Tool_Open", args?["id"] is JsonValue v && v.TryGetValue<string>(out var id) && FindEntry(id) is { } e ? e.Name : "?"),
+        });
     }
 }

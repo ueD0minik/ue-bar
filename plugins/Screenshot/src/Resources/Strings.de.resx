@@ -201,4 +201,10 @@
   <data name="Shot_ActionActions" xml:space="preserve">
     <value>Aktionen …</value>
   </data>
+  <data name="Tool_Screenshot" xml:space="preserve">
+    <value>Screenshot aufnehmen (du wählst den Bereich)</value>
+  </data>
+  <data name="ToolLabel_TakeAScreenshotForTheAssistant" xml:space="preserve">
+    <value>Screenshot für den Assistenten aufnehmen</value>
+  </data>
 </root>

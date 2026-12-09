@@ -1636,4 +1636,64 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   <data name="Chat_AlsoPictures" xml:space="preserve">
     <value>{0} Bilder in der Zwischenablage – als Bilder anhängen</value>
   </data>
+  <data name="Chat_StepQuestion" xml:space="preserve">
+    <value>{0}?</value>
+  </data>
+  <data name="Chat_StepRun" xml:space="preserve">
+    <value>Ausführen</value>
+  </data>
+  <data name="Chat_StepAlways" xml:space="preserve">
+    <value>Für diese Aktion immer erlauben</value>
+  </data>
+  <data name="Chat_StepUndo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Chat_StepUndoFailed" xml:space="preserve">
+    <value>Rückgängig ging nicht</value>
+  </data>
+  <data name="Chat_Step_Running" xml:space="preserve">
+    <value>läuft …</value>
+  </data>
+  <data name="Chat_Step_Undone" xml:space="preserve">
+    <value>rückgängig gemacht</value>
+  </data>
+  <data name="Chat_Step_Stopped" xml:space="preserve">
+    <value>angehalten</value>
+  </data>
+  <data name="Tools_Title" xml:space="preserve">
+    <value>Werkzeuge</value>
+  </data>
+  <data name="Tools_Hint" xml:space="preserve">
+    <value>{0} darf Aktionen von ue Bar und den Plugins als Werkzeuge nutzen. Lesen geht ohne Nachfrage, Steuern fragt im Chat. Solange fremder Inhalt (Bild, Pin, Zwischenablage, Web) im Gespräch ist, fragt jede Steuer-Aktion – auch bei „Immer erlauben“.</value>
+  </data>
+  <data name="Tools_AllOff" xml:space="preserve">
+    <value>Werkzeuge ganz aus</value>
+  </data>
+  <data name="Tools_AllOff_Hint" xml:space="preserve">
+    <value>Dann antwortet es nur und kann nichts lesen oder steuern.</value>
+  </data>
+  <data name="Tools_PrivateHint" xml:space="preserve">
+    <value>Privat – standardmäßig aus.</value>
+  </data>
+  <data name="Tools_None" xml:space="preserve">
+    <value>Noch kein Plugin bietet Werkzeuge an.</value>
+  </data>
+  <data name="Tools_Read" xml:space="preserve">
+    <value>Lesen</value>
+  </data>
+  <data name="Tools_Control" xml:space="preserve">
+    <value>Steuern</value>
+  </data>
+  <data name="Tools_Off" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Tools_Ask" xml:space="preserve">
+    <value>Nachfragen</value>
+  </data>
+  <data name="Tools_Always" xml:space="preserve">
+    <value>Immer erlauben</value>
+  </data>
+  <data name="Tools_Never" xml:space="preserve">
+    <value>nie erlaubt</value>
+  </data>
 </root>

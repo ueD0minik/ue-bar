@@ -135,4 +135,16 @@
   <data name="Qa_SettingIntro" xml:space="preserve">
     <value>Kacheln und Sammlungen legst du am einfachsten direkt in der Bar an (Bearbeiten → Kachel hinzufügen). Hier verwaltest du Einträge, die nur auf diesem Gerät gelten, z. B. eigene Befehle.</value>
   </data>
+  <data name="Tool_List" xml:space="preserve">
+    <value>Schnellzugriff gelesen</value>
+  </data>
+  <data name="Tool_Open" xml:space="preserve">
+    <value>„{0}“ öffnen</value>
+  </data>
+  <data name="ToolLabel_ListQuickAccessEntries" xml:space="preserve">
+    <value>Schnellzugriff auflisten</value>
+  </data>
+  <data name="ToolLabel_OpenAQuickAccessEntry" xml:space="preserve">
+    <value>Schnellzugriff öffnen</value>
+  </data>
 </root>

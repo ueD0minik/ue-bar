@@ -33,7 +33,7 @@ in a release is called `ueBar-plugin-<id>-<version>.zip`.
 ```powershell
 dotnet new classlib -n MyPlugin -f net10.0
 cd MyPlugin
-dotnet add package UeBar.Sdk --version 1.9.0
+dotnet add package UeBar.Sdk --version 1.10.0
 ```
 
 - Target `net10.0` (not `net10.0-windows`): plugins do not reference WPF. A plugin that needs
@@ -480,6 +480,40 @@ public IReadOnlyList<TabTemplate> TabTemplates =>
     new("me", "Me") { Icon = "U+E8BD", Tiles = [new TileConfig { Type = "me.chatpanel", Size = new TileSize(6, 4) }] },
 ];
 ```
+
+### Tools for AI assistants (1.10)
+
+Since ue Bar 1.11.0 an assistant plugin (e.g. Claude) can read and control things in ue Bar – **through your bus
+actions, if you describe them**. An action without a description never becomes a tool.
+
+```csharp
+context.Bus.PublishDescribedAction("me.lamp", HandleLampAsync, new BusActionDescription(
+    "Switch the desk lamp on or off.", AgentToolKind.Control)
+{
+    Label = "Desk lamp", LabelDe = "Schreibtischlampe",
+    Parameters = [new("on", AgentParameterType.Boolean, "true = on") { Required = true }],
+    DescribeCall = args => args?["on"]?.GetValue<bool>() == true ? "Turn the desk lamp on" : "Turn the desk lamp off",
+    UndoOf = (args, result) => new BusUndo("me.lamp", new JsonObject { ["on"] = !(args?["on"]?.GetValue<bool>() ?? false) }),
+});
+```
+
+- **`Kind`:** `Read` runs without a question (the user can change that), `Control` asks in the chat ("Run" / "Reject",
+  "Always allow this action"). **`Private`:** off until the user switches it on (e.g. the clipboard history).
+- **Parameters** with type, allowed values, minimum/maximum and length: the core checks every call against them before
+  your handler runs – your handler still checks what matters to you. Keep the summary short: it costs tokens in every
+  message.
+- **`DescribeCall`** makes the title of the step in the chat ("Turn the light 'Room' on"); **`UndoOf`** gives the
+  "Undo" button (another of your actions with its arguments). **`ReturnsContent`**: the result is content of others
+  (text of a pin, a media title) – it goes to the AI marked as content, and while it is in the conversation every
+  control action asks. **`ReturnsImage`**: put a PNG as base64 into the property `imagePng` of your result.
+- The core never offers actions whose ID points to installing or trusting plugins, security settings, keys or
+  passwords, deleting files, messages to others (`notify`) or quitting – and the user can not allow them either.
+  Describe only what an assistant should really do; free "do anything" actions do not belong here.
+- `PublishDescribedAction` works on older hosts too (then it is a plain action), but a plugin that implements
+  `IAgentToolUser` or uses the new types needs `sdkVersion` `1.10`.
+- An **assistant plugin** implements `IAgentToolUser` and asks `IContentResponse.AgentTools` while it sends a message:
+  the allowed tools with JSON schemas, the instructions to add to its system prompt, and `CallAsync` – the core checks,
+  asks the user, runs the action and gives back text and images. Nothing of this runs while nobody sends.
 
 ### Entries of a settings list as tiles (1.5)
 

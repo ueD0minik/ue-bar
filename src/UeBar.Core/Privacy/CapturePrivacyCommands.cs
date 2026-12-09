@@ -45,7 +45,15 @@ public static class CapturePrivacyCommands
             new QuickCommandInfo(Prefix, CoreText.T["Privacy_QuickCommand"], "Hide") { ArgumentOptional = true },
             text => RunCommandAsync(hiding, text));
 
-        var published = bus.For(HostId).PublishAction(ActionId, (call, _) => RunBusAsync(hiding, call), CoreText.T["Privacy_BusAction"]);
+        // P3-4: an assistant may only switch it ON – switching it off is never allowed for it (only "on" passes the check).
+        var published = bus.For(HostId).PublishDescribedAction(ActionId, (call, _) => RunBusAsync(hiding, call), new BusActionDescription(
+            "Hide ue Bar's windows from screen captures and screen sharing (can only be switched on).", AgentToolKind.Control)
+        {
+            Label = CoreText.T.Get("ToolLabel_HideFromScreenCapturesOn", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = CoreText.T.Get("ToolLabel_HideFromScreenCapturesOn", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("state", AgentParameterType.String, "Always \"on\"") { Required = true, AllowedValues = ["on"] }],
+            DescribeCall = _ => CoreText.T["Tool_PrivacyOn"],
+        });
         if (!published.Success)
         {
             throw new InvalidOperationException(published.Message ?? $"{ActionId} not published");

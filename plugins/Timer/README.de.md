@@ -96,6 +96,11 @@ Das Plugin veröffentlicht selbst (andere dürfen sie nur mit Freigabe nutzen):
 | Ereignis | `timer.finished` | `{ name, seconds, at }` |
 | Ereignis | `pomodoro.phase_changed` | `{ phase: work/short_break/long_break/idle, round, completedToday }` |
 
+## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
+
+Ein Assistenten-Plugin (z. B. Claude) darf die laufenden Timer **lesen** und einen **starten** oder **stoppen** (fragt
+vorher; ein gestarteter Timer lässt sich rückgängig machen). Einstellungen → Plugin des Assistenten → Werkzeuge.
+
 ## Ressourcen
 
 Eingeklappt tickt nichts: Das Plugin wacht nur auf, wenn etwas fällig ist. Die sekündliche

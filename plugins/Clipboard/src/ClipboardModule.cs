@@ -134,6 +134,19 @@ public sealed class ClipboardModule :
         context.Bus.PublishAction(CopyTextAction, CopyTextFromBusAsync, T["Clip_BusCopyText"]);
         context.Bus.PublishAction(RecentAction, RecentFromBus, T["Clip_BusRecent"]);
 
+        // P3-4: the history for an assistant – "private": off until the user switches "Read the clipboard history" on in
+        // the assistant's tool settings (that switch is the permission, not "share contents with other plugins").
+        context.Bus.PublishDescribedAction(AssistantAction, (call, _) => Task.FromResult(HistoryForAssistant(call)), new BusActionDescription(
+            "Read the latest texts of the clipboard history (newest first).", AgentToolKind.Read)
+        {
+            Label = T.Get("ToolLabel_ReadTheClipboardHistory", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_ReadTheClipboardHistory", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Private = true,
+            ReturnsContent = true,
+            Parameters = [new("count", AgentParameterType.Integer, "How many texts, 1–10 (default 5)") { Minimum = 1, Maximum = 10 }],
+            DescribeCall = _ => T["Tool_History"],
+        });
+
         ApplyWatch();
         ApplyTakeover();
         context.RunBackground("Prune", async ct =>
@@ -768,6 +781,31 @@ public sealed class ClipboardModule :
         var copied = await CopyAsync(content, cancellationToken).ConfigureAwait(false);
         _context?.Log.Info($"Text from {call.CallerModuleId} copied ({text.Length} characters)");
         return new JsonObject { ["copied"] = copied };
+    }
+
+    /// <summary>P3-4: the assistant's tool (only reachable through the tool catalog, where it is off by default).</summary>
+    public const string AssistantAction = "clipboard.history_for_assistant";
+
+    private JsonNode? HistoryForAssistant(BusCall call)
+    {
+        if (_store is not { } store)
+        {
+            throw new InvalidOperationException("The clipboard history is not loaded");
+        }
+
+        var count = call.Arguments?["count"] is JsonValue c && c.GetValueKind() == System.Text.Json.JsonValueKind.Number
+            && double.TryParse(c.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? (int)Math.Clamp(n, 1, 10) : 5;
+        var items = new JsonArray();
+        foreach (var entry in store.Entries.Where(e => e.Kind == ClipKind.Text).Take(count))
+        {
+            if (store.LoadContent(entry.Id)?.Text is { } text)
+            {
+                items.Add(new JsonObject { ["text"] = text.Length > 5000 ? text[..5000] + "…" : text, ["time"] = entry.UsedAt.ToString("O", CultureInfo.InvariantCulture) });
+            }
+        }
+
+        _context?.Log.Info($"Assistant read {items.Count} texts of the history");
+        return new JsonObject { ["items"] = items };
     }
 
     /// <summary>The latest texts – only if the user allowed sharing contents (on top of the bus permission).</summary>

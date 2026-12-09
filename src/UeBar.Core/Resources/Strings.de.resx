@@ -222,4 +222,43 @@
   <data name="Privacy_NowOff" xml:space="preserve">
     <value>Die ue Bar ist auf Bildschirmaufnahmen wieder sichtbar.</value>
   </data>
+  <data name="Agent_LimitReached" xml:space="preserve">
+    <value>Angehalten: höchstens {0} Aktionen pro Nachricht – mit einer neuen Nachricht geht es weiter</value>
+  </data>
+  <data name="Tool_PinCreate" xml:space="preserve">
+    <value>Anpinnen: „{0}“</value>
+  </data>
+  <data name="Tool_PinList" xml:space="preserve">
+    <value>Pins aufgelistet</value>
+  </data>
+  <data name="Tool_PinRead" xml:space="preserve">
+    <value>Pin „{0}“ gelesen</value>
+  </data>
+  <data name="Tool_PinUpdate" xml:space="preserve">
+    <value>Pin „{0}“ ändern</value>
+  </data>
+  <data name="Tool_PinClose" xml:space="preserve">
+    <value>Pin „{0}“ schließen</value>
+  </data>
+  <data name="Tool_PrivacyOn" xml:space="preserve">
+    <value>Aufnahmeschutz einschalten</value>
+  </data>
+  <data name="ToolLabel_PinAText" xml:space="preserve">
+    <value>Text anpinnen</value>
+  </data>
+  <data name="ToolLabel_ListPins" xml:space="preserve">
+    <value>Pins auflisten</value>
+  </data>
+  <data name="ToolLabel_ReadAPin" xml:space="preserve">
+    <value>Pin lesen</value>
+  </data>
+  <data name="ToolLabel_ChangeAPin" xml:space="preserve">
+    <value>Pin ändern</value>
+  </data>
+  <data name="ToolLabel_CloseAPin" xml:space="preserve">
+    <value>Pin schließen</value>
+  </data>
+  <data name="ToolLabel_HideFromScreenCapturesOn" xml:space="preserve">
+    <value>Aufnahmeschutz einschalten</value>
+  </data>
 </root>

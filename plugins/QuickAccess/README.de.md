@@ -101,6 +101,12 @@ bekommt den Fokus, nicht die Bar.
 
 Wie alles über den Bus nur mit Freigabe (Einstellungen → Plugins → das andere Plugin → „Darf nutzen“).
 
+## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
+
+Ein Assistenten-Plugin (z. B. Claude) darf deine Schnellzugriff-Einträge **auflisten** (Name und Art – keine Pfade oder
+Befehle) und einen davon **öffnen** (fragt vorher). Es kann nur öffnen, was du selbst angelegt hast. Einstellungen →
+Plugin des Assistenten → Werkzeuge.
+
 ## Ressourcen
 
 Eingeklappt läuft nichts. Die Startmenü-Apps werden einmal gelesen, wenn sie gebraucht werden

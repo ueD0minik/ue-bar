@@ -108,6 +108,15 @@ Alles funktioniert mit einem normalen Home-Assistant-Benutzer, z. B. für Famili
 
 Die Diagnose zeigt den Benutzer und ob er Admin ist.
 
+## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
+
+Ein Assistenten-Plugin (z. B. Claude) darf deine Geräte **lesen** und **steuern** (fragt vorher) – aber nur Entitäten,
+die du in Home Assistant **für Assist freigegeben** hast (Einstellungen → Sprachassistenten → Freigeben); die ue Bar
+führt keine zweite Liste. Nur feste Dienste: ein/aus/umschalten, Helligkeit, Temperatur und Heizmodus, Medien,
+Lautstärke, Szenen und Skripte – nie ein freier Dienstaufruf; die meisten Schritte lassen sich rückgängig machen. Die
+Freigabe-Liste lesen braucht das Token eines **Administrators**; mit einem anderen Token bekommt der Assistent eine klare
+Meldung.
+
 ## Diagnose
 
 **Einstellungen → Plugins → Home Assistant → Diagnose** zeigt die Verbindung (Server, lokal oder

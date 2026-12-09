@@ -1,5 +1,52 @@
 # Changelog
 
+## 1.11.0 – Tools for AI assistants: Claude may read and control ue Bar – with your OK
+
+New function; plugin interface **1.10** (SDK package 1.10.0). Old plugins run unchanged.
+
+### New
+- **Bus actions as tools for an AI assistant** (e.g. the Claude plugin 1.3.0). Plugins describe their actions
+  (`BusActionDescription`: short summary, read or control, parameters with types and allowed values, undo); only
+  described actions can become tools, and only while a message is sent – nothing runs while idle.
+  - **Reading** (no question by default): PC state (battery, CPU/RAM/disk, Wi-Fi, Bluetooth, volume, brightness),
+    Bluetooth devices with battery, current media, timers, pins (text and image pins as images), quick access entries,
+    Home Assistant devices.
+  - **Controlling** (asks in the chat): pin a text, change or close a pin, start/stop a timer, volume and mute, media
+    play/pause/next/previous, Wi-Fi and Bluetooth on/off, brightness, open a quick access entry, take a screenshot for
+    the assistant (you pick the area), switch "Hide from screen captures" **on**, Home Assistant devices.
+  - **Clipboard history** for the assistant: off by default (Settings → plugin → Tools → "Read the clipboard history").
+- **The question in the chat:** "Turn on 'Room'?" with **Run** / **Reject** and "Always allow this action". A rejected
+  action goes back to the assistant as rejected. Every step shows in the chat ("✓ …", running, failed, stopped), with
+  **Undo** where the plugin knows how (switch back, close the pin, stop the timer, old volume or brightness).
+- **Settings → the assistant's plugin → Tools:** every tool grouped by plugin with Read/Control and Off / Ask / Always
+  allow, the switch "Tools completely off" and private tools as switches.
+- **Home Assistant:** only entities **exposed to Assist** in Home Assistant (Settings → Voice assistants → Expose) – no
+  second list in ue Bar. Fixed services only (on/off/toggle, brightness, temperature, HVAC mode, media, volume, scenes
+  and scripts), never a free service call. Reading the exposed list needs a token of an administrator; otherwise the
+  assistant gets a clear message.
+
+### Safety
+- **Never allowed**, whatever a plugin offers: installing or trusting plugins, security settings (switching capture
+  protection off, changing approvals), keys and tokens, deleting files, messages to others (e.g. notify), quitting.
+- **Content is not an instruction:** text in pictures, screenshots, pins, the clipboard, marked text and media titles
+  goes to the assistant marked as content, and while such content is in the conversation **every** control action asks
+  – also one that is "always allowed".
+- At most **10 control actions per message** of the user, then it stops with a notice.
+- Arguments are checked against the description before anything runs. The log names action, outcome and duration –
+  never arguments or content.
+
+### Changed
+- Tests: the OCR time limit (under 1 s) stays for a single run; in a run over every test project it is 3 s (the
+  projects run side by side).
+
+### Tests
+- Catalog only of described, allowed actions with read/control and schema; read runs, control asks; Run / Reject /
+  Always allow; never-actions can not be allowed; a picture or a pin that says "switch off the Wi-Fi" never switches
+  without asking; limit per message; undo; invalid arguments run nothing; the log has no arguments or content; numbers
+  in arguments whether parsed or made in memory; policies in `settings.json`; Home Assistant with a fake server (only
+  exposed entities, only fixed services, not-admin message); the question card in a real window ("Always allow" and
+  "Run" through UI Automation, "Undo").
+
 ## 1.10.2 – Word pictures, the small chat tile, no crash on closing, no hang when adding a plugin, memory
 
 Bug fixes; plugin interface unchanged (1.9, the SDK package is not attached again).

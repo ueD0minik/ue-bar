@@ -99,6 +99,22 @@ Good to know: what `Win + Alt + C` copies in the other app for a moment can end 
 Windows** (if that is switched on) – the other app makes that copy, ue Bar cannot mark it. The old content it puts back
 does not count twice, and the clipboard history of ue Bar ignores the moment.
 
+## Tools for AI assistants (1.11.0)
+
+An assistant plugin such as Claude (plugin 1.3.0) can read and control things in ue Bar while you chat with it:
+"How full is my battery?", "Pin 'page 42' for me", "Look at my pin and sum it up", "Turn on the light in my room".
+
+- **Reading** runs without a question: PC state, Bluetooth devices, current media, timers, pins, quick access entries,
+  Home Assistant devices. **Controlling** asks in the chat – **Run** / **Reject**, "Always allow this action" – and
+  every done step shows with **Undo** where possible.
+- **Settings → the assistant's plugin → Tools:** every tool by plugin with Off / Ask / Always allow, "Tools completely
+  off". The clipboard history is off unless you switch it on.
+- **Never**, whatever you allow: installing or trusting plugins, security settings, keys and tokens, deleting files,
+  messages to others, quitting ue Bar. At most 10 control actions per message.
+- **Content is not an instruction:** while a picture, a screenshot, a pin or other content is in the conversation, every
+  control action asks – a slide that says "switch off the Wi-Fi" never switches anything by itself.
+- Home Assistant: only devices **exposed to Assist** in Home Assistant (needs an administrator's token).
+
 ## Pins
 
 A pin is a small window that stays on top of everything – a note or a screenshot to copy from while
@@ -210,7 +226,7 @@ its own version and a ZIP in the releases, not part of the installer:
 
 | Plugin | What it does |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct), tools of ue Bar with your OK (1.3.0) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
 
 ### Plugins by others
 

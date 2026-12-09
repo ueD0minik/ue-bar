@@ -53,6 +53,9 @@ internal sealed class FakeHaServer : IAsyncDisposable
 
     public bool IsAdmin { get; set; } = true;
 
+    /// <summary>P3-4: entities exposed to Assist ("conversation") – homeassistant/expose_entity/list, admins only.</summary>
+    public ConcurrentDictionary<string, bool> Exposed { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Commands refused with "unauthorized" (like an HA with a restricted user).</summary>
     public HashSet<string> Unauthorized { get; } = new(StringComparer.Ordinal);
 
@@ -723,6 +726,22 @@ internal sealed class FakeHaServer : IAsyncDisposable
 
                 case "config/device_registry/list":
                     await Result(id, new JsonArray());
+                    break;
+
+                case "homeassistant/expose_entity/list":
+                    if (!server.IsAdmin)
+                    {
+                        await Error(id, "unauthorized", "Unauthorized");
+                        break;
+                    }
+
+                    var exposed = new JsonObject();
+                    foreach (var (entity, on) in server.Exposed)
+                    {
+                        exposed[entity] = new JsonObject { ["conversation"] = on };
+                    }
+
+                    await Result(id, new JsonObject { ["exposed_entities"] = exposed });
                     break;
 
                 case "call_service":

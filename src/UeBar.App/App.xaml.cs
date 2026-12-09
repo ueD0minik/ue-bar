@@ -212,6 +212,11 @@ public partial class App : Application
                 ScreenAreaPicker = picker,
             };
             contentActions.Ui = _answers;
+            // P3-4: bus actions as tools for AI assistants – policies in settings.json, the catalog only while sending.
+            contentActions.AgentTools = new UeBar.Core.Agent.AgentToolService(bus, new UeBar.Core.Agent.SettingsAgentToolStore(settings), _log)
+            {
+                UiLanguage = () => Loc.Culture.TwoLetterISOLanguageName,
+            };
             _registry.Host.ContentActions = contentActions;
             UeBar.App.Bar.Views.ChatTiles.Service = contentActions; // P3-3: chats in tiles
             UeBar.App.Bar.Views.ChatTiles.Host = _answers;
@@ -401,6 +406,7 @@ public partial class App : Application
                 Hotkeys = _hotkeys,
                 PluginHotkeys = pluginHotkeys,
                 Selection = selection,
+                AgentTools = registry.Host.ContentActions?.AgentTools,
                 Restart = async () =>
                 {
                     if (layout.IsEditing)

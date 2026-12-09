@@ -105,6 +105,14 @@ Everything works with a normal Home Assistant user, e.g. for family members:
 
 The diagnostics page shows the user and whether it is an admin.
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) may **read** and **control** (asks first) your devices – but only the entities you
+**exposed to Assist** in Home Assistant (Settings → Voice assistants → Expose); ue Bar keeps no second list. Only fixed
+services: on/off/toggle, brightness, temperature and HVAC mode, media, volume, scenes and scripts – never a free service
+call; most steps can be undone. Reading the exposed list needs the token of an **administrator**; with another token the
+assistant gets a clear message instead.
+
 ## Diagnostics
 
 **Settings → Plugins → Home Assistant → Diagnostics** shows the connection (server, local or

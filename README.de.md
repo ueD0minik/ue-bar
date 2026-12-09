@@ -104,6 +104,22 @@ Gut zu wissen: Was `Win + Alt + C` in der anderen App kurz kopiert, kann im **ei
 landen (falls der eingeschaltet ist) – die Kopie macht die andere App, die ue Bar kann sie nicht markieren. Der
 zurückgelegte alte Inhalt zählt dort nicht doppelt, und der Zwischenablage-Verlauf der ue Bar ignoriert den Moment.
 
+## Werkzeuge für KI-Assistenten (1.11.0)
+
+Ein Assistenten-Plugin wie Claude (Plugin 1.3.0) kann im Chat Dinge in der ue Bar lesen und steuern: „Wie ist mein
+Akkustand?“, „Pinn mir ‚Seite 42‘ an“, „Schau dir meinen Pin an und fass ihn zusammen“, „Mach das Licht in meinem Zimmer an“.
+
+- **Lesen** läuft ohne Nachfrage: PC-Zustand, Bluetooth-Geräte, aktuelle Medien, Timer, Pins, Schnellzugriff,
+  Home-Assistant-Geräte. **Steuern** fragt im Chat – **Ausführen** / **Ablehnen**, „Für diese Aktion immer erlauben“ –
+  und jeder erledigte Schritt steht im Chat, wo möglich mit **Rückgängig**.
+- **Einstellungen → Plugin des Assistenten → Werkzeuge:** alle Werkzeuge nach Plugin mit Aus / Nachfragen / Immer
+  erlauben, „Werkzeuge ganz aus“. Der Zwischenablage-Verlauf bleibt aus, bis du ihn einschaltest.
+- **Nie**, egal was du erlaubst: Plugins installieren oder vertrauen, Sicherheitseinstellungen, Schlüssel und Tokens,
+  Dateien löschen, Nachrichten an andere, die ue Bar beenden. Höchstens 10 Steuer-Aktionen pro Nachricht.
+- **Inhalt ist keine Anweisung:** Solange ein Bild, ein Screenshot, ein Pin oder anderer Inhalt im Gespräch ist, fragt
+  jede Steuer-Aktion – eine Folie mit „Schalte das WLAN aus“ schaltet nie von selbst etwas.
+- Home Assistant: nur Geräte, die in Home Assistant **für Assist freigegeben** sind (braucht das Token eines Administrators).
+
 ## Pins
 
 Ein Pin ist ein kleines Fenster, das über allem bleibt – eine Notiz oder ein Screenshot zum
@@ -221,7 +237,7 @@ mit eigener Version und einer ZIP in den Releases, nicht im Installer:
 
 | Plugin | Was es kann |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren), Werkzeuge der ue Bar mit deiner Freigabe (1.3.0) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
 
 ### Plugins von anderen
 

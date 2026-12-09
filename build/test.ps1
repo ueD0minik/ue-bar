@@ -35,6 +35,9 @@ if ($Detailed) { $arguments += @("--logger", "console;verbosity=normal") }
 if ($NoBuild) { $arguments += "--no-build" }
 if ($Trx) { $arguments += @("--logger", "trx;LogFileName=$Trx.trx") }
 
+# P3-4: a run over every project runs them side by side – time limits of single runs (OCR < 1 s) get more room there.
+if (-not $Project) { $env:UEBAR_TEST_UNDER_LOAD = "1" } else { Remove-Item Env:UEBAR_TEST_UNDER_LOAD -ErrorAction SilentlyContinue }
+
 $kind = if ($Ci -and $Desktop) { "CI Desktop" } elseif ($Ci) { "CI" } elseif ($Desktop) { "Desktop" } elseif ($Full) { "full" } else { "fast" }
 Write-Host "Tests ($kind, $config): $(if ($Project) { $Project } else { 'all projects' })" -ForegroundColor Cyan
 $clock = [Diagnostics.Stopwatch]::StartNew()

@@ -276,4 +276,10 @@
   <data name="Clip_NoActions" xml:space="preserve">
     <value>No plugin offers actions for this entry</value>
   </data>
+  <data name="Tool_History" xml:space="preserve">
+    <value>Read the clipboard history</value>
+  </data>
+  <data name="ToolLabel_ReadTheClipboardHistory" xml:space="preserve">
+    <value>Read the clipboard history</value>
+  </data>
 </root>

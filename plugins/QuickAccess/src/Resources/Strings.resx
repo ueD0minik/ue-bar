@@ -135,4 +135,16 @@
   <data name="Qa_SettingIntro" xml:space="preserve">
     <value>Tiles and collections are easiest to create right in the bar (Edit → Add tile). Here you manage entries that apply to this PC only, e.g. your own commands.</value>
   </data>
+  <data name="Tool_List" xml:space="preserve">
+    <value>Read the quick access entries</value>
+  </data>
+  <data name="Tool_Open" xml:space="preserve">
+    <value>Open “{0}”</value>
+  </data>
+  <data name="ToolLabel_ListQuickAccessEntries" xml:space="preserve">
+    <value>List quick access entries</value>
+  </data>
+  <data name="ToolLabel_OpenAQuickAccessEntry" xml:space="preserve">
+    <value>Open a quick access entry</value>
+  </data>
 </root>

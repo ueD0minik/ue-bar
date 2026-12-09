@@ -97,7 +97,7 @@ public sealed partial class TimerModule
     {
         bus.PublishEvent("timer.finished", "A timer ran out: { name, seconds, at }");
         bus.PublishEvent("pomodoro.phase_changed", "Pomodoro phase changed: { phase: work/short_break/long_break/idle, round, completedToday }");
-        bus.PublishAction("timer.start", (call, _) =>
+        bus.PublishDescribedAction("timer.start", (call, _) =>
         {
             var args = call.Arguments as JsonObject;
             var duration = args?["duration"]?.GetValueKind() == JsonValueKind.String && TimerCommand.TryParseDuration(args["duration"]!.GetValue<string>(), out var d) ? d
@@ -112,7 +112,50 @@ public sealed partial class TimerModule
             var name = args?["name"]?.GetValueKind() == JsonValueKind.String ? args["name"]!.GetValue<string>() : null;
             var timer = Change(e => e.Start(duration, name, Now));
             return Task.FromResult<JsonNode?>(new JsonObject { ["id"] = timer.Id });
-        }, "Start a timer: { minutes | seconds | duration: \"1:30\", name? }");
+        }, new BusActionDescription("Start a countdown timer. Give minutes or seconds; name is optional.", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_StartATimer", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_StartATimer", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters =
+            [
+                new("minutes", AgentParameterType.Number, "Length in minutes") { Minimum = 0, Maximum = 1440 },
+                new("seconds", AgentParameterType.Number, "Length in seconds (instead of minutes)") { Minimum = 1, Maximum = 86400 },
+                new("name", AgentParameterType.String, "Optional name") { MaxLength = 60 },
+            ],
+            DescribeCall = args => T.Format("Tool_TimerStart", DurationText(args)),
+            UndoOf = (_, result) => result?["id"] is JsonValue id ? new BusUndo("timer.stop", new JsonObject { ["id"] = id.DeepClone() }) : null,
+        });
+        bus.PublishDescribedAction("timer.list", (_, _) =>
+        {
+            var now = Now;
+            var list = Peek(e => e.Ordered(now).Select(t => (JsonNode?)new JsonObject
+            {
+                ["id"] = t.Id,
+                ["name"] = t.Name,
+                ["running"] = t.IsRunning,
+                ["remainingSeconds"] = (int)Math.Max(0, t.Remaining(now).TotalSeconds),
+                ["lengthSeconds"] = (int)t.Duration.TotalSeconds,
+            }).ToList());
+            var pomodoro = Peek(e => new JsonObject { ["phase"] = e.Pomodoro.Phase.ToString(), ["running"] = e.Pomodoro.IsRunning, ["remainingSeconds"] = (int)Math.Max(0, e.Pomodoro.Remaining(now).TotalSeconds) });
+            return Task.FromResult<JsonNode?>(new JsonObject { ["timers"] = new JsonArray([.. list]), ["pomodoro"] = pomodoro });
+        }, new BusActionDescription("List the timers (id, name, remaining seconds) and the Pomodoro state.", AgentToolKind.Read)
+        {
+            Label = T.Get("ToolLabel_ReadTimers", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_ReadTimers", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            DescribeCall = _ => T["Tool_TimerList"],
+        });
+        bus.PublishDescribedAction("timer.stop", (call, _) =>
+        {
+            var id = call.Arguments?["id"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+            var removed = id is not null && Change(e => e.Remove(id));
+            return removed ? Task.FromResult<JsonNode?>(new JsonObject { ["stopped"] = true }) : throw new ArgumentException("No timer with this id");
+        }, new BusActionDescription("Stop and remove a timer (id from timer_list).", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_StopATimer", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_StopATimer", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("id", AgentParameterType.String, "Timer id") { Required = true, MaxLength = 64 }],
+            DescribeCall = args => T.Format("Tool_TimerStop", args?["id"] is JsonValue v && v.TryGetValue<string>(out var id) ? Peek(e => e.Find(id)?.Name) ?? "" : ""),
+        });
         bus.PublishAction("pomodoro.start", async (_, _) =>
         {
             await StartPomodoroAsync().ConfigureAwait(false);
@@ -123,6 +166,22 @@ public sealed partial class TimerModule
             StopPomodoro();
             return Task.FromResult<JsonNode?>(null);
         }, "Stop Pomodoro");
+    }
+
+    /// <summary>Reads the engine without saving (P3-4 tools).</summary>
+    private T Peek<T>(Func<TimerEngine, T> read)
+    {
+        lock (_lock)
+        {
+            return read(_engine);
+        }
+    }
+
+    private static string DurationText(JsonNode? args)
+    {
+        var seconds = Number(args?["seconds"]) ?? (Number(args?["minutes"]) is { } m ? m * 60 : 0);
+        var span = TimeSpan.FromSeconds(Math.Round(seconds));
+        return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture) : span.ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
 
     private static double? Number(JsonNode? node) =>

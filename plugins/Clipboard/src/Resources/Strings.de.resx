@@ -276,4 +276,10 @@
   <data name="Clip_NoActions" xml:space="preserve">
     <value>Kein Plugin bietet Aktionen für diesen Eintrag an</value>
   </data>
+  <data name="Tool_History" xml:space="preserve">
+    <value>Zwischenablage-Verlauf gelesen</value>
+  </data>
+  <data name="ToolLabel_ReadTheClipboardHistory" xml:space="preserve">
+    <value>Zwischenablage-Verlauf lesen</value>
+  </data>
 </root>

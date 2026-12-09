@@ -112,6 +112,16 @@ public sealed class ScreenshotModule :
             return Task.FromResult<JsonNode?>(new JsonObject { ["started"] = started });
         }, T["Shot_BusAction"]);
         context.Bus.PublishEvent(TakenEvent, T["Shot_BusEvent"]);
+        context.Bus.PublishDescribedAction(AssistantAction, async (call, ct) => await CaptureForAssistantAsync(call, ct).ConfigureAwait(false), new BusActionDescription(
+            "Let the user pick an area, a window or a screen, and get that screenshot as an image.", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_TakeAScreenshotForTheAssistant", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_TakeAScreenshotForTheAssistant", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            ReturnsContent = true,
+            ReturnsImage = true,
+            Parameters = [new("mode", AgentParameterType.String, "region (default), window or screen") { AllowedValues = ["region", "window", "screen"] }],
+            DescribeCall = _ => T["Tool_Screenshot"],
+        });
         SetStatus(context is IScreenAreaPicker ? ModuleStatus.Connected : new ModuleStatus(ModuleState.Error, T["Shot_NotAvailable"]));
         return Task.CompletedTask;
     }
@@ -257,6 +267,45 @@ public sealed class ScreenshotModule :
     // ------------------------------------------------------------------ capture
 
     /// <summary>Starts a capture in the background (one at a time). False = one is already running or the plugin is stopped.</summary>
+    /// <summary>P3-4: the screenshot tool – the user picks, the picture goes to the assistant (nothing is saved).</summary>
+    public const string AssistantAction = "screenshot.for_assistant";
+
+    /// <summary>Largest picture that goes to the assistant (the API takes 5 MB per image).</summary>
+    internal const int MaxAssistantImageBytes = 5 * 1024 * 1024;
+
+    private async Task<JsonNode?> CaptureForAssistantAsync(BusCall call, CancellationToken cancellationToken)
+    {
+        if (_context is not IScreenAreaPicker picker)
+        {
+            throw new InvalidOperationException("Screenshots are not available");
+        }
+
+        var mode = (call.Arguments?["mode"] as JsonValue)?.GetValue<string>() switch
+        {
+            "window" => ScreenAreaMode.Window,
+            "screen" => ScreenAreaMode.Screen,
+            _ => ScreenAreaMode.Region,
+        };
+        var result = await picker.PickScreenAreaAsync(new ScreenAreaRequest(mode), cancellationToken).ConfigureAwait(false);
+        if (result?.Image is not { Length: > 0 } png)
+        {
+            throw new OperationCanceledException("The user cancelled the screenshot");
+        }
+
+        _context?.Log.Info($"Screenshot for the assistant: {result.Bounds.Width}×{result.Bounds.Height} ({mode})");
+        var answer = new JsonObject { ["width"] = result.Bounds.Width, ["height"] = result.Bounds.Height, ["window"] = result.WindowTitle };
+        if (png.Length <= MaxAssistantImageBytes)
+        {
+            answer["imagePng"] = Convert.ToBase64String(png);
+        }
+        else
+        {
+            answer["note"] = "The picture is too large to attach; ask the user to pick a smaller area.";
+        }
+
+        return answer;
+    }
+
     internal bool StartCapture(ScreenAreaMode? mode, ShotAction? action, string source, TimeSpan? delay = null)
     {
         if (_context is not { } context || context.Stopping.IsCancellationRequested)

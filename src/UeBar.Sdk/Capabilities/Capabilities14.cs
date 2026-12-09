@@ -196,6 +196,12 @@ public interface IContentResponse
     /// explanations; null = the whole answer.
     /// </summary>
     void SetResultText(string? text);
+
+    /// <summary>
+    /// Contract 1.10 (P3-4): the tools of ue Bar for this turn – only for a module that is an <see cref="IAgentToolUser"/>,
+    /// with tools switched on in its settings; null otherwise (and on hosts before 1.10).
+    /// </summary>
+    IAgentToolSession? AgentTools => null;
 }
 
 /// <summary>

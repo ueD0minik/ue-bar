@@ -96,6 +96,12 @@ Watching works through Windows' clipboard notifications – nothing is polled, n
   **never the content**; action `clipboard.copy_text` (`{"text": "…"}`) puts text on the clipboard; action
   `clipboard.recent` returns the latest texts **only** if you switch on **Share contents with other plugins**.
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) can read the latest entries of the history – **only if you switch it on**
+(Settings → the assistant's plugin → Tools → "Read the clipboard history"; off by default). Only texts, at most 10; what password managers mark as private is
+never in the history, and what it reads counts as content, never as an instruction.
+
 ## The Windows clipboard history
 
 If the clipboard history of Windows is switched on as well, both keep what you copy. You can switch it off under

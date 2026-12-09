@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using System.Text;
+using UeBar.Core.Agent;
 using UeBar.Core.Logging;
 using UeBar.Sdk;
 
@@ -68,25 +69,53 @@ public static class ChatLimits
     public const int MaxTexts = 10;
 }
 
-/// <summary>State of a tool step (prepared for P3-4 – nothing runs a tool yet).</summary>
+/// <summary>State of a tool step (P3-4).</summary>
 public enum ToolStepState
 {
+    /// <summary>Asks the user: "Run" / "Reject".</summary>
     Proposed,
     Approved,
     Rejected,
     Done,
     Failed,
+
+    /// <summary>Runs right now (allowed or approved).</summary>
+    Running,
+
+    /// <summary>Done and undone again ("Undo").</summary>
+    Undone,
+
+    /// <summary>The limit of actions per message was reached.</summary>
+    Stopped,
 }
 
 /// <summary>
-/// A tool step in the chat history ("Turned on the light in the room") with confirm/reject (P3-3: only the message
-/// type – P3-4 gives it a function). <see cref="AfterTurn"/> = number of finished turns before it.
+/// A tool step in the chat history ("Turned on the light in the room") – P3-4: asked with "Run" / "Reject" and "always
+/// allow", or run directly; done steps may have "Undo". <see cref="AfterTurn"/> = number of finished turns before it.
 /// </summary>
 public sealed record ChatToolStep(string Id, string Title, int AfterTurn)
 {
     public string? Detail { get; init; }
 
     public ToolStepState State { get; init; } = ToolStepState.Proposed;
+
+    /// <summary>Reads something (shown smaller) – or controls something.</summary>
+    public AgentToolKind Kind { get; init; } = AgentToolKind.Control;
+
+    /// <summary>The question offers "Always allow this action".</summary>
+    public bool AllowAlways { get; init; }
+
+    /// <summary>A done step that can be undone.</summary>
+    public bool CanUndo { get; init; }
+
+    /// <summary>"Undo" was tried and did not work.</summary>
+    public bool UndoFailed { get; init; }
+
+    /// <summary>
+    /// Happened while the assistant answered turn <see cref="AfterTurn"/> (shown between its question and answer) – not a
+    /// step proposed after the finished turns.
+    /// </summary>
+    public bool DuringTurn { get; init; }
 }
 
 /// <summary>
@@ -95,7 +124,7 @@ public sealed record ChatToolStep(string Id, string Title, int AfterTurn)
 /// plugin for them. Lives in memory only – <see cref="Clear"/> ("New chat") and <see cref="Dispose"/> (window closed,
 /// idle) forget everything. Raises <see cref="Changed"/> on any thread.
 /// </summary>
-public sealed class ContentActionSession : IDisposable
+public sealed class ContentActionSession : IDisposable, IAgentToolChat
 {
     private readonly ContentActionService _service;
     private readonly Lock _lock = new();
@@ -103,6 +132,9 @@ public sealed class ContentActionSession : IDisposable
     private readonly List<string?> _turnResults = [];
     private readonly List<ChatAttachment> _pending = [];
     private readonly List<ChatToolStep> _toolSteps = [];
+    private readonly Dictionary<string, TaskCompletionSource<AgentToolDecision>> _decisions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<CancellationToken, Task<bool>>> _undos = new(StringComparer.Ordinal);
+    private bool _toolContent;
     private readonly StringBuilder _answer = new();
     private CancellationTokenSource? _running;
     private int _turnNumber;
@@ -210,7 +242,10 @@ public sealed class ContentActionSession : IDisposable
         }
     }
 
-    /// <summary>Tool steps in the history (P3-4 prepares them; nothing runs a tool yet).</summary>
+    /// <summary>Counts every change of the tool steps – the view redraws them only then.</summary>
+    public int ToolStepsVersion { get; private set; }
+
+    /// <summary>Tool steps in the history (P3-4).</summary>
     public IReadOnlyList<ChatToolStep> ToolSteps
     {
         get
@@ -490,25 +525,23 @@ public sealed class ContentActionSession : IDisposable
     /// <summary>Unused for longer than the provider's idle time (and not answering).</summary>
     public bool IsIdle(DateTimeOffset now) => !IsRunning && now - LastUsed >= IdleTimeout;
 
-    // ------------------------------------------------------------------ tool steps (prepared for P3-4)
+    // ------------------------------------------------------------------ tool steps (P3-4)
 
-    /// <summary>Adds a tool step after the finished turns (P3-4 will call it; nothing runs a tool here).</summary>
+    /// <summary>Adds a proposed tool step after the finished turns (asks "Run" / "Reject").</summary>
     public ChatToolStep AddToolStep(string title, string? detail = null)
     {
-        ChatToolStep step;
+        var id = AddStepCore(title, AgentToolKind.Control, ask: true, allowAlways: false, duringTurn: false);
         lock (_lock)
         {
-            step = new ChatToolStep(Guid.NewGuid().ToString("N"), title, _turns.Count) { Detail = detail };
-            _toolSteps.Add(step);
+            SetStepLocked(id, s => s with { Detail = detail });
+            return _toolSteps.First(s => s.Id == id);
         }
-
-        Raise();
-        return step;
     }
 
-    /// <summary>Confirm/reject of a proposed tool step – only the state changes (P3-3).</summary>
-    public bool ResolveToolStep(string id, bool approve)
+    /// <summary>"Run" / "Reject" of a proposed step; <paramref name="always"/> = "Always allow this action".</summary>
+    public bool ResolveToolStep(string id, bool approve, bool always = false)
     {
+        TaskCompletionSource<AgentToolDecision>? waiting;
         lock (_lock)
         {
             var index = _toolSteps.FindIndex(s => s.Id == id && s.State == ToolStepState.Proposed);
@@ -517,12 +550,172 @@ public sealed class ContentActionSession : IDisposable
                 return false;
             }
 
-            _toolSteps[index] = _toolSteps[index] with { State = approve ? ToolStepState.Approved : ToolStepState.Rejected };
+            _toolSteps[index] = _toolSteps[index] with { State = approve ? ToolStepState.Approved : ToolStepState.Rejected, AllowAlways = false };
+            ToolStepsVersion++;
+            _decisions.Remove(id, out waiting);
+        }
+
+        waiting?.TrySetResult(new AgentToolDecision(approve, approve && always));
+        Touch();
+        Raise();
+        return true;
+    }
+
+    /// <summary>"Undo" of a done step. False = not possible (any more) or it failed.</summary>
+    public async Task<bool> UndoToolStepAsync(string id)
+    {
+        Func<CancellationToken, Task<bool>>? undo;
+        lock (_lock)
+        {
+            if (!_undos.Remove(id, out undo))
+            {
+                return false;
+            }
+
+            SetStepLocked(id, s => s with { CanUndo = false });
+        }
+
+        Raise();
+        bool ok;
+        try
+        {
+            ok = await undo(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            ok = false;
+        }
+
+        lock (_lock)
+        {
+            SetStepLocked(id, s => ok ? s with { State = ToolStepState.Undone } : s with { UndoFailed = true });
         }
 
         Touch();
         Raise();
-        return true;
+        return ok;
+    }
+
+    /// <summary>
+    /// P3-4: content of others is in the conversation – images or text the user attached (screenshot, marked text, pin,
+    /// clipboard) or a tool result with content. While it is, every control action asks.
+    /// </summary>
+    public bool ContainsContent
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _toolContent
+                    || !Content.IsEmpty
+                    || _lastAttachments is { IsEmpty: false }
+                    || _turns.Any(t => t.Attachments is { IsEmpty: false });
+            }
+        }
+    }
+
+    void IAgentToolChat.MarkContent()
+    {
+        lock (_lock)
+        {
+            _toolContent = true;
+        }
+    }
+
+    /// <inheritdoc cref="IAgentToolChat.AddStep"/>
+    public string AddStep(string title, AgentToolKind kind, bool ask, bool allowAlways) => AddStepCore(title, kind, ask, allowAlways, duringTurn: true);
+
+    private string AddStepCore(string title, AgentToolKind kind, bool ask, bool allowAlways, bool duringTurn)
+    {
+        var step = new ChatToolStep(Guid.NewGuid().ToString("N"), title, 0)
+        {
+            Kind = kind,
+            AllowAlways = ask && allowAlways,
+            State = ask ? ToolStepState.Proposed : ToolStepState.Running,
+            DuringTurn = duringTurn,
+        };
+        lock (_lock)
+        {
+            step = step with { AfterTurn = _turns.Count };
+            _toolSteps.Add(step);
+            ToolStepsVersion++;
+            if (ask)
+            {
+                _decisions[step.Id] = new TaskCompletionSource<AgentToolDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+
+        Touch();
+        Raise();
+        return step.Id;
+    }
+
+    async Task<AgentToolDecision> IAgentToolChat.WaitForDecisionAsync(string stepId, CancellationToken cancellationToken)
+    {
+        TaskCompletionSource<AgentToolDecision>? waiting;
+        lock (_lock)
+        {
+            _decisions.TryGetValue(stepId, out waiting);
+        }
+
+        if (waiting is null)
+        {
+            return new AgentToolDecision(false);
+        }
+
+        try
+        {
+            return await waiting.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The turn ended (stopped, new message, window closed) – an open question counts as rejected.
+            lock (_lock)
+            {
+                _decisions.Remove(stepId);
+                SetStepLocked(stepId, s => s.State == ToolStepState.Proposed ? s with { State = ToolStepState.Rejected } : s);
+            }
+
+            Raise();
+            return new AgentToolDecision(false);
+        }
+    }
+
+    void IAgentToolChat.FinishStep(string stepId, AgentStepOutcome outcome, string? detail, Func<CancellationToken, Task<bool>>? undo)
+    {
+        lock (_lock)
+        {
+            SetStepLocked(stepId, s => s with
+            {
+                State = outcome switch
+                {
+                    AgentStepOutcome.Running => ToolStepState.Running,
+                    AgentStepOutcome.Done => ToolStepState.Done,
+                    AgentStepOutcome.Rejected => ToolStepState.Rejected,
+                    AgentStepOutcome.Stopped => ToolStepState.Stopped,
+                    _ => ToolStepState.Failed,
+                },
+                Detail = detail ?? s.Detail,
+                CanUndo = undo is not null,
+                AllowAlways = outcome == AgentStepOutcome.Running ? false : s.AllowAlways,
+            });
+            if (undo is not null)
+            {
+                _undos[stepId] = undo;
+            }
+        }
+
+        Raise();
+    }
+
+    private void SetStepLocked(string id, Func<ChatToolStep, ChatToolStep> change)
+    {
+        var index = _toolSteps.FindIndex(s => s.Id == id);
+        if (index >= 0)
+        {
+            _toolSteps[index] = change(_toolSteps[index]);
+            ToolStepsVersion++;
+        }
     }
 
     public void Dispose()
@@ -549,6 +742,15 @@ public sealed class ContentActionSession : IDisposable
         _turnResults.Clear();
         _pending.Clear();
         _toolSteps.Clear();
+        ToolStepsVersion++;
+        foreach (var waiting in _decisions.Values)
+        {
+            waiting.TrySetResult(new AgentToolDecision(false));
+        }
+
+        _decisions.Clear();
+        _undos.Clear();
+        _toolContent = false;
         _answer.Clear();
         _resultText = null;
         _lastQuestion = null;
@@ -623,7 +825,7 @@ public sealed class ContentActionSession : IDisposable
 
         LastUsed = DateTimeOffset.UtcNow;
         Raise();
-        var writer = new Writer(this, turn);
+        var writer = new Writer(this, turn) { TurnToken = cts.Token, Provider = entry.Module };
         var clock = Stopwatch.StartNew();
         var result = await _service.Registry.InvokeAsync<bool>(
             entry.Id,
@@ -724,6 +926,35 @@ public sealed class ContentActionSession : IDisposable
     /// <summary>The provider's pen – bound to one turn, ignored afterwards.</summary>
     private sealed class Writer(ContentActionSession session, int turn) : IContentResponse
     {
+        private readonly Lock _toolsLock = new();
+        private IAgentToolSession? _tools;
+        private bool _toolsMade;
+
+        public CancellationToken TurnToken { get; init; }
+
+        public IModule? Provider { get; init; }
+
+        /// <summary>P3-4: the tools for this turn – only an assistant plugin with tools on, made when it first asks.</summary>
+        public IAgentToolSession? AgentTools
+        {
+            get
+            {
+                lock (_toolsLock)
+                {
+                    if (!_toolsMade)
+                    {
+                        _toolsMade = true;
+                        if (Provider is IAgentToolUser && session._service.AgentTools is { } service)
+                        {
+                            _tools = service.CreateSession(session.Action.ModuleId, session, TurnToken);
+                        }
+                    }
+
+                    return _tools;
+                }
+            }
+        }
+
         private bool Current(Action change)
         {
             lock (session._lock)

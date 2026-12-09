@@ -327,4 +327,73 @@
   <data name="Win_LocationOpened" xml:space="preserve">
     <value>Windows settings opened – switch on location access for desktop apps.</value>
   </data>
+  <data name="Tool_Status" xml:space="preserve">
+    <value>Read the state of the PC</value>
+  </data>
+  <data name="Tool_Devices" xml:space="preserve">
+    <value>Read the Bluetooth devices</value>
+  </data>
+  <data name="Tool_Media" xml:space="preserve">
+    <value>Read the current media</value>
+  </data>
+  <data name="Tool_MediaNext" xml:space="preserve">
+    <value>Next track</value>
+  </data>
+  <data name="Tool_MediaPrevious" xml:space="preserve">
+    <value>Previous track</value>
+  </data>
+  <data name="Tool_MediaPlayPause" xml:space="preserve">
+    <value>Play / pause</value>
+  </data>
+  <data name="Tool_WifiOn" xml:space="preserve">
+    <value>Turn Wi-Fi on</value>
+  </data>
+  <data name="Tool_WifiOff" xml:space="preserve">
+    <value>Turn Wi-Fi off</value>
+  </data>
+  <data name="Tool_BluetoothOn" xml:space="preserve">
+    <value>Turn Bluetooth on</value>
+  </data>
+  <data name="Tool_BluetoothOff" xml:space="preserve">
+    <value>Turn Bluetooth off</value>
+  </data>
+  <data name="Tool_Brightness" xml:space="preserve">
+    <value>Set brightness to {0}</value>
+  </data>
+  <data name="Tool_Volume" xml:space="preserve">
+    <value>Set volume to {0}</value>
+  </data>
+  <data name="Tool_Mute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="Tool_Unmute" xml:space="preserve">
+    <value>Sound on</value>
+  </data>
+  <data name="ToolLabel_SetVolume" xml:space="preserve">
+    <value>Set volume</value>
+  </data>
+  <data name="ToolLabel_MuteUnmute" xml:space="preserve">
+    <value>Mute / unmute</value>
+  </data>
+  <data name="ToolLabel_PcStateBatteryCpuWiFi" xml:space="preserve">
+    <value>PC state (battery, CPU, Wi-Fi …)</value>
+  </data>
+  <data name="ToolLabel_BluetoothDevicesWithBattery" xml:space="preserve">
+    <value>Bluetooth devices with battery</value>
+  </data>
+  <data name="ToolLabel_CurrentMedia" xml:space="preserve">
+    <value>Current media</value>
+  </data>
+  <data name="ToolLabel_ControlMedia" xml:space="preserve">
+    <value>Control media</value>
+  </data>
+  <data name="ToolLabel_TurnWiFiOnOff" xml:space="preserve">
+    <value>Turn Wi-Fi on/off</value>
+  </data>
+  <data name="ToolLabel_TurnBluetoothOnOff" xml:space="preserve">
+    <value>Turn Bluetooth on/off</value>
+  </data>
+  <data name="ToolLabel_SetBrightness" xml:space="preserve">
+    <value>Set brightness</value>
+  </data>
 </root>

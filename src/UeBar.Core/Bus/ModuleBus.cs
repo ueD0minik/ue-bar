@@ -43,6 +43,9 @@ public sealed class ModuleBus
 
     public IModuleBus For(string moduleId) => new ScopedBus(this, moduleId);
 
+    /// <summary>The fault protection the bus runs module code in (P3-4: descriptions of tool calls).</summary>
+    public ModuleGuard Guard => _guard;
+
     /// <summary>Everything published right now, of all modules (P2-3: the settings page "May use").</summary>
     public IReadOnlyList<BusPublication> GetAllPublications()
     {
@@ -55,6 +58,48 @@ public sealed class ModuleBus
                 .. _values.Select(kv => new BusPublication(kv.Key, kv.Value.Owner, BusAccess.Values, kv.Value.Description)),
             ];
         }
+    }
+
+    /// <summary>Contract 1.10 (P3-4): every action published with a description – the source of the tool catalog.</summary>
+    public IReadOnlyList<DescribedAction> GetDescribedActions()
+    {
+        lock (_lock)
+        {
+            return [.. _actions.Where(kv => kv.Value.Described is not null).Select(kv => new DescribedAction(kv.Key, kv.Value.Owner, kv.Value.Described!))];
+        }
+    }
+
+    /// <summary>
+    /// P3-4: runs an action for the core itself (the tool catalog after its own permission check, or an undo the user
+    /// clicked) – no bus grant involved, but the owner must be available and the call runs in its fault protection.
+    /// </summary>
+    public async Task<BusResult> InvokeAsHostAsync(string callerLabel, string actionId, JsonNode? arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ActionEntry? entry;
+        lock (_lock)
+        {
+            _actions.TryGetValue(actionId, out entry);
+        }
+
+        if (entry is null)
+        {
+            return BusResult.Fail(BusErrorKind.NotFound, $"Action '{actionId}' is not published");
+        }
+
+        if (!IsModuleAvailable(entry.Owner))
+        {
+            return BusResult.Fail(BusErrorKind.ModuleUnavailable, $"Module '{entry.Owner}' is not available");
+        }
+
+        var call = new BusCall(callerLabel, actionId, arguments?.DeepClone());
+        var result = await _guard.RunAsync(entry.Owner, $"Tool {actionId}", ct => entry.Handler(call, ct), timeout, reportFaults: false, cancellationToken).ConfigureAwait(false);
+        return result.Outcome switch
+        {
+            GuardOutcome.Success => BusResult.Ok(result.Value),
+            GuardOutcome.TimedOut => BusResult.Fail(BusErrorKind.Timeout, $"Module '{entry.Owner}' did not answer in time"),
+            GuardOutcome.Canceled => BusResult.Fail(BusErrorKind.Failed, "Cancelled"),
+            _ => BusResult.Fail(BusErrorKind.Failed, result.Exception?.Message ?? "error"),
+        };
     }
 
     /// <summary>Removes all publications and subscriptions of a module (when it stops).</summary>
@@ -72,7 +117,7 @@ public sealed class ModuleBus
 
     // ------------------------------------------------------------------ Publish
 
-    private BusResult PublishAction(string owner, string actionId, BusActionHandler handler, string? description)
+    private BusResult PublishAction(string owner, string actionId, BusActionHandler handler, string? description, BusActionDescription? described = null)
     {
         if (string.IsNullOrWhiteSpace(actionId))
         {
@@ -86,7 +131,7 @@ public sealed class ModuleBus
                 return BusResult.Fail(BusErrorKind.Invalid, $"Action '{actionId}' already belongs to module '{existing.Owner}'");
             }
 
-            _actions[actionId] = new ActionEntry(owner, handler, description);
+            _actions[actionId] = new ActionEntry(owner, handler, description) { Described = described };
         }
 
         return BusResult.Ok();
@@ -358,7 +403,10 @@ public sealed class ModuleBus
         }
     }
 
-    private sealed record ActionEntry(string Owner, BusActionHandler Handler, string? Description);
+    private sealed record ActionEntry(string Owner, BusActionHandler Handler, string? Description)
+    {
+        public BusActionDescription? Described { get; init; }
+    }
 
     private sealed record EventEntry(string Owner, string? Description);
 
@@ -369,9 +417,12 @@ public sealed class ModuleBus
 
     private sealed record Subscription<T>(string SubscriberId, string Id, Action<T> Handler);
 
-    private sealed class ScopedBus(ModuleBus hub, string moduleId) : IModuleBus
+    private sealed class ScopedBus(ModuleBus hub, string moduleId) : IModuleBus, IDescribedBus
     {
         public string ModuleId => moduleId;
+
+        public BusResult PublishAction(string actionId, BusActionHandler handler, BusActionDescription description) =>
+            hub.PublishAction(moduleId, actionId, handler, description?.Summary, description);
 
         public BusResult PublishAction(string actionId, BusActionHandler handler, string? description = null) =>
             hub.PublishAction(moduleId, actionId, handler, description);
@@ -405,3 +456,6 @@ public sealed class ModuleBus
             hub.RequestPermission(moduleId, providerModuleId, access, reason);
     }
 }
+
+/// <summary>A described action (P3-4) as the tool catalog sees it.</summary>
+public sealed record DescribedAction(string ActionId, string OwnerModuleId, BusActionDescription Description);

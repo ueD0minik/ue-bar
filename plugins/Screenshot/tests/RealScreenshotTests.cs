@@ -127,7 +127,7 @@ public sealed class RealScreenshotTests(ITestOutputHelper output)
                 line.Append($" | {name} {m.Errors:0.0} ({m.Ms} ms)");
                 if (label.StartsWith("shipped", StringComparison.Ordinal))
                 {
-                    Assert.True(m.Ms < 1000, $"{name}: {m.Ms} ms");
+                    Assert.True(m.Ms < OcrTime.LimitMs, $"{name}: {m.Ms} ms (limit {OcrTime.LimitMs} ms)");
                 }
             }
 

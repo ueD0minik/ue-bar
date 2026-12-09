@@ -105,6 +105,13 @@ The plugin publishes (other plugins may use them only with permission):
 | Value | `win.audio_device` | `{ id, name }` of the default output |
 | Event | `win.media_changed` | `{ app, title, artist, playing }` |
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) may use: **read** the PC state (battery, CPU/RAM/disk, Wi-Fi, Bluetooth, volume,
+brightness), Bluetooth devices with battery and the current media (its title counts as content, not as an instruction);
+**control** (asks first) volume and mute, media play/pause/next/previous, Wi-Fi and Bluetooth on/off, brightness – each
+with **Undo**. Settings → the assistant's plugin → Tools.
+
 ## Notes
 
 - **Wi-Fi network name:** since Windows 11 24H2 apps need the location permission for it. Without

@@ -100,6 +100,13 @@ solange nichts kopiert wird.
   **nie der Inhalt**; Aktion `clipboard.copy_text` (`{"text": "…"}`) legt Text in die Zwischenablage; Aktion
   `clipboard.recent` liefert die neuesten Texte **nur**, wenn du **Inhalte mit anderen Plugins teilen** einschaltest.
 
+## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
+
+Ein Assistenten-Plugin (z. B. Claude) kann die letzten Einträge des Verlaufs lesen – **nur, wenn du es einschaltest**
+(Einstellungen → Plugin des Assistenten → Werkzeuge → „Zwischenablage-Verlauf lesen“; standardmäßig aus). Nur Texte,
+höchstens 10; was Passwort-Manager als privat markieren, steht nie im Verlauf, und was es liest, gilt als Inhalt, nie als
+Anweisung.
+
 ## Der Zwischenablage-Verlauf von Windows
 
 Ist der Verlauf von Windows zusätzlich eingeschaltet, speichern beide, was du kopierst. Du kannst ihn unter

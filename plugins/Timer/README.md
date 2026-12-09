@@ -93,6 +93,11 @@ The plugin publishes itself (others may use them only with permission):
 | Event | `timer.finished` | `{ name, seconds, at }` |
 | Event | `pomodoro.phase_changed` | `{ phase: work/short_break/long_break/idle, round, completedToday }` |
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) may **read** the running timers and **start** or **stop** one (asks first; a started
+timer can be undone). Settings → the assistant's plugin → Tools.
+
 ## Resources
 
 Nothing ticks while the bar is collapsed: the plugin only wakes up when something is due. The

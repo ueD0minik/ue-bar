@@ -27,15 +27,42 @@ public static class PinCommands
             new QuickCommandInfo(Prefix, CoreText.T["Pin_QuickCommand"], "Pin"),
             text => Task.FromResult(CreateFromCommand(pins, text)));
 
-        var published = bus.For(PinManager.HostId).PublishAction(
+        var host = bus.For(PinManager.HostId);
+        var published = host.PublishDescribedAction(
             CreateTextAction,
             (call, _) => Task.FromResult(CreateFromBus(pins, call)),
-            CoreText.T["Pin_BusAction"]);
+            new BusActionDescription("Pin a text note on the screen (a small window that stays on top). Returns its id.", AgentToolKind.Control)
+            {
+                Label = CoreText.T.Get("ToolLabel_PinAText", System.Globalization.CultureInfo.InvariantCulture),
+                LabelDe = CoreText.T.Get("ToolLabel_PinAText", System.Globalization.CultureInfo.GetCultureInfo("de")),
+                Parameters =
+                [
+                    new("text", AgentParameterType.String, "The text of the pin") { Required = true, MaxLength = PinManager.MaxTextLength },
+                    new("title", AgentParameterType.String, "Optional short title") { MaxLength = 80 },
+                ],
+                DescribeCall = args => CoreText.T.Format("Tool_PinCreate", Short(Str(args?["text"]))),
+                UndoOf = (_, result) => Str(result?["id"]) is { Length: > 0 } id ? new BusUndo(CloseAction, new JsonObject { ["id"] = id }) : null,
+            });
         if (!published.Success)
         {
             throw new InvalidOperationException(published.Message ?? "pins.create_text not published");
         }
+
+        PinTools.Register(pins, host);
     }
+
+    internal static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+
+    internal static string Short(string? text)
+    {
+        var line = (text ?? "").ReplaceLineEndings(" ").Trim();
+        return line.Length > 40 ? line[..40] + "…" : line;
+    }
+
+    public const string ListAction = "pins.list";
+    public const string ReadAction = "pins.read";
+    public const string UpdateAction = "pins.update";
+    public const string CloseAction = "pins.close";
 
     /// <summary>"pin Buy milk" → a text pin of the user.</summary>
     public static QuickCommandResult CreateFromCommand(PinManager pins, string text) =>

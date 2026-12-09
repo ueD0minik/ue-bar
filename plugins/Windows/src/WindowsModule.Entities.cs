@@ -300,14 +300,22 @@ public sealed partial class WindowsModule
     private void PublishOnBus(IModuleBus bus)
     {
         _bus = bus;
-        bus.PublishAction("win.set_volume", (call, _) =>
+        bus.PublishDescribedAction("win.set_volume", (call, _) =>
         {
             var volume = Number(call.Arguments?["volume"]) ?? throw new ArgumentException("\"volume\" (0–100) is missing");
+            var previous = Math.Round(State.Audio.Volume * 100);
             Platform.Audio.SetVolume(Math.Clamp(volume, 0, 100) / 100);
             Signal(Area.Audio);
-            return Task.FromResult<JsonNode?>(null);
-        }, "Set the master volume: { \"volume\": 0–100 }");
-        bus.PublishAction("win.mute", (call, _) =>
+            return Task.FromResult<JsonNode?>(new JsonObject { ["volume"] = Math.Clamp(volume, 0, 100), ["previous"] = previous });
+        }, new BusActionDescription("Set the master volume of the PC (0–100).", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_SetVolume", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_SetVolume", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("volume", AgentParameterType.Number, "0–100") { Required = true, Minimum = 0, Maximum = 100 }],
+            DescribeCall = args => T.Format("Tool_Volume", Percent(args?["volume"])),
+            UndoOf = (_, result) => result?["previous"] is JsonValue p ? new BusUndo("win.set_volume", new JsonObject { ["volume"] = p.DeepClone() }) : null,
+        });
+        bus.PublishDescribedAction("win.mute", (call, _) =>
         {
             var muted = call.Arguments?["muted"] is JsonValue m && m.GetValueKind() is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
                 ? m.GetValueKind() == System.Text.Json.JsonValueKind.True
@@ -315,7 +323,14 @@ public sealed partial class WindowsModule
             Platform.Audio.SetMute(muted);
             Signal(Area.Audio);
             return Task.FromResult<JsonNode?>(JsonValue.Create(muted));
-        }, "Mute: { \"muted\": true/false } – without arguments: toggle");
+        }, new BusActionDescription("Mute or unmute the PC.", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_MuteUnmute", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_MuteUnmute", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("muted", AgentParameterType.Boolean, "true = mute, false = sound on") { Required = true }],
+            DescribeCall = args => T[Bool(args?["muted"]) ? "Tool_Mute" : "Tool_Unmute"],
+            UndoOf = (args, _) => new BusUndo("win.mute", new JsonObject { ["muted"] = !Bool(args?["muted"]) }),
+        });
         bus.PublishAction("win.media_play_pause", async (_, ct) =>
         {
             await ExecuteNowPlayingAsync(NowPlayingCommand.PlayPause, ct).ConfigureAwait(false);
@@ -326,6 +341,7 @@ public sealed partial class WindowsModule
             Platform.Shell.Lock();
             return Task.FromResult<JsonNode?>(null);
         }, "Lock the PC");
+        PublishTools(bus);
         bus.PublishValue("win.battery", BatteryValue(State.Power), "Battery: { percent, charging, onAc } or null without battery");
         bus.PublishValue("win.cpu", null, "CPU use in percent (updated while it is shown)");
         bus.PublishValue("win.audio_device", null, "Default output: { id, name }");

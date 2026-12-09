@@ -92,6 +92,11 @@ focus, not the bar.
 
 Like everything on the bus, only with permission (Settings → Plugins → the other plugin → "May use").
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) may **list** your quick access entries (name and kind – no paths or commands) and
+**open** one of them (asks first). It can only open what you added yourself. Settings → the assistant's plugin → Tools.
+
 ## Resources
 
 Nothing runs while the bar is collapsed. The Start menu apps are read once when needed (search, a

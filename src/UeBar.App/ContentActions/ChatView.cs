@@ -65,6 +65,10 @@ internal sealed class ChatView : UserControl
     private readonly TextBox _input;
     private readonly TextBlock _placeholder;
     private readonly StackPanel _toolSteps = new();
+    /// <summary>Tool steps of the running answer (P3-4) – between the question and the answer.</summary>
+    private readonly StackPanel _currentSteps = new();
+    /// <summary>Steps where "Always allow" is ticked – survives redrawing the cards.</summary>
+    private readonly HashSet<string> _alwaysTicked = new(StringComparer.Ordinal);
     private bool _renderPending;
     private bool _wasRunning;
     private bool _dirty = true;
@@ -168,6 +172,7 @@ internal sealed class ChatView : UserControl
         conversation.Children.Add(_history);
         conversation.Children.Add(_current);
         _current.Children.Add(_currentUser);
+        _current.Children.Add(_currentSteps);
         _status = new TextBlock { Style = StyleOf("SubText"), Margin = new Thickness(2, 6, 0, 4), Visibility = Visibility.Collapsed };
         _answerCard = new Border { Child = _answer, Margin = new Thickness(0, 4, 0, 0) };
         _current.Children.Add(_answerCard);
@@ -398,6 +403,7 @@ internal sealed class ChatView : UserControl
                 var turn = turns[i];
                 var own = turn.ActionId == _session.Action.Action.Id ? null : turn.ActionId; // only a quick action gets a label
                 _history.Children.Add(UserBlock(turn.Question, i == 0 ? _session.Content : turn.Attachments, own));
+                _history.Children.Add(StepsIn(i));
                 var view = MarkdownView.Create();
                 MarkdownView.Render(view, turn.Answer);
                 _history.Children.Add(new Border { Child = view, Margin = new Thickness(0, 4, 0, 0) });
@@ -410,11 +416,10 @@ internal sealed class ChatView : UserControl
             _shownSteps = -1;
         }
 
-        var steps = _session.ToolSteps;
-        if (steps.Count != _shownSteps || steps.Any(s => s.State != ToolStepState.Proposed))
+        if (_session.ToolStepsVersion != _shownSteps)
         {
+            _shownSteps = _session.ToolStepsVersion;
             RefreshSteps(turns.Count);
-            _shownSteps = steps.Count;
         }
 
         // The current turn: question with its attachments, then the answer.
@@ -465,27 +470,35 @@ internal sealed class ChatView : UserControl
 
     private void RefreshSteps(int turns)
     {
-        // Steps after the last finished turn sit below the current turn; earlier ones in the history blocks.
-        foreach (var holder in _history.Children.OfType<StackPanel>().Where(p => p.Tag is int))
+        // Steps after the last finished turn sit below the current turn; earlier ones in the history blocks. Steps of an
+        // answer (P3-4) sit between its question and its answer.
+        var steps = _session.ToolSteps;
+        foreach (var holder in _history.Children.OfType<StackPanel>().Where(p => p.Tag is (int, bool)))
         {
-            FillSteps(holder, (int)holder.Tag);
+            var (turn, during) = ((int, bool))holder.Tag;
+            FillSteps(holder, steps, turn, during);
         }
 
-        _toolSteps.Tag = turns;
-        FillSteps(_toolSteps, turns);
+        FillSteps(_toolSteps, steps, turns, during: false);
+        FillSteps(_currentSteps, steps, turns, during: true);
+        _alwaysTicked.IntersectWith(steps.Where(s => s.State == ToolStepState.Proposed).Select(s => s.Id));
     }
 
-    private StackPanel StepsAfter(int afterTurn)
+    private StackPanel StepsAfter(int afterTurn) => StepsHolder(afterTurn, during: false);
+
+    private StackPanel StepsIn(int turn) => StepsHolder(turn, during: true);
+
+    private StackPanel StepsHolder(int turn, bool during)
     {
-        var holder = new StackPanel { Tag = afterTurn };
-        FillSteps(holder, afterTurn);
+        var holder = new StackPanel { Tag = (turn, during) };
+        FillSteps(holder, _session.ToolSteps, turn, during);
         return holder;
     }
 
-    private void FillSteps(StackPanel holder, int afterTurn)
+    private void FillSteps(StackPanel holder, IReadOnlyList<ChatToolStep> steps, int turn, bool during)
     {
         holder.Children.Clear();
-        foreach (var step in _session.ToolSteps.Where(s => s.AfterTurn == afterTurn))
+        foreach (var step in steps.Where(s => s.AfterTurn == turn && s.DuringTurn == during))
         {
             holder.Children.Add(ToolStepCard(step));
         }
@@ -1029,6 +1042,13 @@ internal sealed class ChatView : UserControl
 
     private FrameworkElement ToolStepCard(ChatToolStep step)
     {
+        // P3-4: a read step or a done step is one small line ("✓ Light 'Room' turned on"); a question is a card with
+        // "Run" / "Reject" and, where allowed, "Always allow this action".
+        if (step.State != ToolStepState.Proposed && step.DuringTurn)
+        {
+            return StepLine(step);
+        }
+
         var card = new Border
         {
             Background = Res("TileOffBrush"),
@@ -1037,7 +1057,7 @@ internal sealed class ChatView : UserControl
             Margin = new Thickness(0, 8, 0, 4),
         };
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = step.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = step.DuringTurn ? Loc.F("Chat_StepQuestion", step.Title) : step.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         if (step.Detail is { Length: > 0 } detail)
         {
             panel.Children.Add(new TextBlock { Text = detail, Style = StyleOf("SubText"), TextWrapping = TextWrapping.Wrap });
@@ -1045,9 +1065,34 @@ internal sealed class ChatView : UserControl
 
         if (step.State == ToolStepState.Proposed)
         {
+            CheckBox? always = null;
+            if (step.AllowAlways)
+            {
+                always = new CheckBox
+                {
+                    Style = StyleOf("OneUiSwitch"),
+                    Content = new TextBlock { Text = Loc.Get("Chat_StepAlways"), FontSize = 13, TextWrapping = TextWrapping.Wrap },
+                    IsChecked = _alwaysTicked.Contains(step.Id),
+                    Margin = new Thickness(0, 8, 0, 0),
+                    Focusable = true,
+                };
+                always.Checked += (_, _) => _alwaysTicked.Add(step.Id);
+                always.Unchecked += (_, _) => _alwaysTicked.Remove(step.Id);
+                panel.Children.Add(always);
+            }
+
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-            buttons.Children.Add(Small(Loc.Get("Chat_StepApprove"), IconGlyphs.Get("U+E8FB"), () => _session.ResolveToolStep(step.Id, approve: true), accent: true));
-            buttons.Children.Add(Small(Loc.Get("Chat_StepReject"), IconGlyphs.Get("U+E711"), () => _session.ResolveToolStep(step.Id, approve: false)));
+            buttons.Children.Add(Small(Loc.Get(step.DuringTurn ? "Chat_StepRun" : "Chat_StepApprove"), IconGlyphs.Get("U+E8FB"), () =>
+            {
+                var tick = always?.IsChecked == true;
+                _alwaysTicked.Remove(step.Id);
+                _session.ResolveToolStep(step.Id, approve: true, always: tick);
+            }, accent: true));
+            buttons.Children.Add(Small(Loc.Get("Chat_StepReject"), IconGlyphs.Get("U+E711"), () =>
+            {
+                _alwaysTicked.Remove(step.Id);
+                _session.ResolveToolStep(step.Id, approve: false);
+            }));
             panel.Children.Add(buttons);
         }
         else
@@ -1057,6 +1102,50 @@ internal sealed class ChatView : UserControl
 
         card.Child = panel;
         return card;
+    }
+
+    /// <summary>A step that ran or did not run: mark, title, state, and "Undo" where possible.</summary>
+    private FrameworkElement StepLine(ChatToolStep step)
+    {
+        var (glyph, brush) = step.State switch
+        {
+            ToolStepState.Done => ("U+E73E", Res("AccentBrush")),
+            ToolStepState.Running or ToolStepState.Approved => ("U+E916", Res("SubTextBrush")),
+            ToolStepState.Undone => ("U+E7A7", Res("SubTextBrush")),
+            _ => ("U+E711", Res("AlertBrush")),
+        };
+        var row = new DockPanel { Margin = new Thickness(2, step.Kind == AgentToolKind.Read ? 2 : 4, 0, 2), LastChildFill = true };
+        var mark = new TextBlock { Style = StyleOf("IconText"), Text = IconGlyphs.Get(glyph), FontSize = 12, Foreground = brush, Margin = new Thickness(0, 2, 8, 0), VerticalAlignment = VerticalAlignment.Top };
+        DockPanel.SetDock(mark, Dock.Left);
+        row.Children.Add(mark);
+        if (step.CanUndo && step.State == ToolStepState.Done)
+        {
+            var undo = Small(Loc.Get("Chat_StepUndo"), IconGlyphs.Get("U+E7A7"), () => _ = _session.UndoToolStepAsync(step.Id));
+            undo.Height = 26;
+            undo.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(undo, Dock.Right);
+            row.Children.Add(undo);
+        }
+
+        var state = step.State switch
+        {
+            ToolStepState.Done => step.UndoFailed ? Loc.Get("Chat_StepUndoFailed") : null,
+            _ => Loc.Get("Chat_Step_" + step.State),
+        };
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = step.Kind == AgentToolKind.Read ? 12 : 13, VerticalAlignment = VerticalAlignment.Center };
+        text.Inlines.Add(new System.Windows.Documents.Run(step.Title) { Foreground = step.Kind == AgentToolKind.Read ? Res("SubTextBrush") : Res("TextBrush") });
+        if (state is not null)
+        {
+            text.Inlines.Add(new System.Windows.Documents.Run(" · " + state) { Foreground = Res("SubTextBrush") });
+        }
+
+        if (step.Detail is { Length: > 0 } detail && step.State is ToolStepState.Failed or ToolStepState.Stopped)
+        {
+            text.Inlines.Add(new System.Windows.Documents.Run(" – " + detail) { Foreground = Res("SubTextBrush") });
+        }
+
+        row.Children.Add(text);
+        return row;
     }
 
     private static string Shorten(string text, int max)

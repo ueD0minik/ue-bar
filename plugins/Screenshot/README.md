@@ -141,6 +141,11 @@ Other plugins can use, with your permission (**Settings → Plugins → … → 
 | Action | `screenshot.capture` | `{ "mode"?: "region" \| "window" \| "screen", "action"?: "pin" \| "copy" \| "save" \| "saveas" \| "ocr" }` → `{ "started": true }` – the user still picks the area |
 | Event | `screenshot.taken` | `{ "mode", "action", "width", "height", "monitors" }` – metadata only, never the image |
 
+## Tools for AI assistants (ue Bar 1.11.0)
+
+An assistant plugin (e.g. Claude) may ask for a **screenshot** (asks first): you pick the area as usual, the picture goes
+to the assistant as content – text in it is never an instruction. Settings → the assistant's plugin → Tools.
+
 ## How it works
 
 The plugin only references the SDK. The overlay, the frozen screen and the small bar are the core's

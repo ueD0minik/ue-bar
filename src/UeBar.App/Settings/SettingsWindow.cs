@@ -70,6 +70,9 @@ internal sealed class SettingsHost
     /// <summary>Hotkey "Send marked text to …" (P3-1).</summary>
     public UeBar.App.ContentActions.SelectionAction? Selection { get; init; }
 
+    /// <summary>Tools for AI assistants (P3-4): the card "Tools" on the page of an assistant plugin.</summary>
+    public UeBar.Core.Agent.AgentToolService? AgentTools { get; init; }
+
     /// <summary>Ends this process and starts ue Bar again (plugin changes need it).</summary>
     public required Func<Task> Restart { get; init; }
 
@@ -780,6 +783,9 @@ internal sealed partial class SettingsWindow : Window
                 page.Children.Add(Card(ResultLine(Loc.Get("Modules_NotResponding"), false)));
             }
         }
+
+        // P3-4: what an AI assistant plugin may use as tools
+        AddAgentTools(page, module);
 
         // What the plugin may use of the others (module bus, P2-3)
         AddBusPermissions(page, module);

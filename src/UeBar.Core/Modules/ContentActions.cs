@@ -64,6 +64,9 @@ public sealed class ContentActionService
     /// <summary>Set by the app; without it nothing can be shown and every start returns false.</summary>
     public IHostContentActionUi? Ui { get; set; }
 
+    /// <summary>P3-4: the tool catalog for assistant plugins; null = no tools.</summary>
+    public UeBar.Core.Agent.AgentToolService? AgentTools { get; set; }
+
     /// <summary>UI language for the requests ("de", "en").</summary>
     public Func<string?>? UiLanguage { get; set; }
 

@@ -9,10 +9,11 @@ with a `plugin.json`. It describes its tiles as data (`TileModel` with building 
 for pins on the screen, picking a screen area or global hotkeys (interface 1.5), keys for the buttons of the picker bar (1.6),
 a choice popup with search, pasting into the previous window, watching the clipboard and taking over a hotkey like Win+V (1.7),
 content actions ("Summarize", "Ask …") for texts, screenshots and clipboard entries with the answer window of ue Bar (1.8),
-a chat with several images per message, quick actions, a chat inside a tile (`ChatElement`) and tab templates (1.9).
+a chat with several images per message, quick actions, a chat inside a tile (`ChatElement`) and tab templates (1.9),
+bus actions described as tools for AI assistants – read or control, parameters, undo (1.10).
 
 ```xml
-<PackageReference Include="UeBar.Sdk" Version="1.9.0" />
+<PackageReference Include="UeBar.Sdk" Version="1.10.0" />
 ```
 
 ```

@@ -327,4 +327,73 @@
   <data name="Win_LocationOpened" xml:space="preserve">
     <value>Windows-Einstellungen geöffnet – Standortzugriff für Desktop-Apps einschalten.</value>
   </data>
+  <data name="Tool_Status" xml:space="preserve">
+    <value>PC-Zustand gelesen</value>
+  </data>
+  <data name="Tool_Devices" xml:space="preserve">
+    <value>Bluetooth-Geräte gelesen</value>
+  </data>
+  <data name="Tool_Media" xml:space="preserve">
+    <value>Aktuelle Medien gelesen</value>
+  </data>
+  <data name="Tool_MediaNext" xml:space="preserve">
+    <value>Nächster Titel</value>
+  </data>
+  <data name="Tool_MediaPrevious" xml:space="preserve">
+    <value>Vorheriger Titel</value>
+  </data>
+  <data name="Tool_MediaPlayPause" xml:space="preserve">
+    <value>Wiedergabe / Pause</value>
+  </data>
+  <data name="Tool_WifiOn" xml:space="preserve">
+    <value>WLAN einschalten</value>
+  </data>
+  <data name="Tool_WifiOff" xml:space="preserve">
+    <value>WLAN ausschalten</value>
+  </data>
+  <data name="Tool_BluetoothOn" xml:space="preserve">
+    <value>Bluetooth einschalten</value>
+  </data>
+  <data name="Tool_BluetoothOff" xml:space="preserve">
+    <value>Bluetooth ausschalten</value>
+  </data>
+  <data name="Tool_Brightness" xml:space="preserve">
+    <value>Helligkeit auf {0} stellen</value>
+  </data>
+  <data name="Tool_Volume" xml:space="preserve">
+    <value>Lautstärke auf {0} stellen</value>
+  </data>
+  <data name="Tool_Mute" xml:space="preserve">
+    <value>Stumm schalten</value>
+  </data>
+  <data name="Tool_Unmute" xml:space="preserve">
+    <value>Ton einschalten</value>
+  </data>
+  <data name="ToolLabel_SetVolume" xml:space="preserve">
+    <value>Lautstärke einstellen</value>
+  </data>
+  <data name="ToolLabel_MuteUnmute" xml:space="preserve">
+    <value>Stumm schalten / Ton an</value>
+  </data>
+  <data name="ToolLabel_PcStateBatteryCpuWiFi" xml:space="preserve">
+    <value>PC-Zustand (Akku, CPU, WLAN …)</value>
+  </data>
+  <data name="ToolLabel_BluetoothDevicesWithBattery" xml:space="preserve">
+    <value>Bluetooth-Geräte mit Akku</value>
+  </data>
+  <data name="ToolLabel_CurrentMedia" xml:space="preserve">
+    <value>Aktuelle Medien</value>
+  </data>
+  <data name="ToolLabel_ControlMedia" xml:space="preserve">
+    <value>Medien steuern</value>
+  </data>
+  <data name="ToolLabel_TurnWiFiOnOff" xml:space="preserve">
+    <value>WLAN ein/aus</value>
+  </data>
+  <data name="ToolLabel_TurnBluetoothOnOff" xml:space="preserve">
+    <value>Bluetooth ein/aus</value>
+  </data>
+  <data name="ToolLabel_SetBrightness" xml:space="preserve">
+    <value>Helligkeit einstellen</value>
+  </data>
 </root>

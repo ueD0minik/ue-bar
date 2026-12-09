@@ -150,6 +150,12 @@ Andere Plugins dürfen mit deiner Freigabe (**Einstellungen → Plugins → … 
 | Aktion | `screenshot.capture` | `{ "mode"?: "region" \| "window" \| "screen", "action"?: "pin" \| "copy" \| "save" \| "saveas" \| "ocr" }` → `{ "started": true }` – den Bereich wählt trotzdem der Nutzer |
 | Ereignis | `screenshot.taken` | `{ "mode", "action", "width", "height", "monitors" }` – nur Metadaten, nie das Bild |
 
+## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
+
+Ein Assistenten-Plugin (z. B. Claude) darf um einen **Screenshot** bitten (fragt vorher): du wählst den Bereich wie
+gewohnt, das Bild geht als Inhalt an den Assistenten – Text darin ist nie eine Anweisung. Einstellungen → Plugin des
+Assistenten → Werkzeuge.
+
 ## Technik
 
 Das Plugin referenziert nur das SDK. Überlagerung, eingefrorener Bildschirm und Leiste sind die

@@ -118,6 +118,7 @@ public sealed class HomeAssistantModule :
         var bus = context.Bus;
         bus.PublishAction(BusCallService, OnBusCallServiceAsync, "Call a Home Assistant service: { domain, service, data?, target? }");
         bus.PublishEvent(BusStateChanged, "State of a subscribed entity changed");
+        new HaTools(_client, _client.Options.Time).Register(bus); // P3-4: tools for assistants (only entities exposed to Assist)
         bus.PublishValue(BusConnection, ConnectionValue(), "Connection state to Home Assistant");
 
         if (context is IUiLanguageInfo language)
