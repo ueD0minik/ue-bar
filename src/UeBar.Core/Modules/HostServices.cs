@@ -16,6 +16,9 @@ public sealed class HostServices
 
     public IScreenAreaPicker? ScreenAreaPicker { get; set; }
 
+    /// <summary>Screenshots without picking (P3-5, contract 1.11).</summary>
+    public IScreenCapture? ScreenCapture { get; set; }
+
     public IClipboardAccess? Clipboard { get; set; }
 
     /// <summary>"Save as" dialog (P2-5-Fix 1); the module ID decides which last folder is used.</summary>
@@ -44,6 +47,7 @@ public sealed class HostServices
     {
         PinManager.HostId,
         UeBar.Core.Privacy.CapturePrivacyCommands.HostId,
+        UeBar.Core.Agent.AgentToolService.HostId,
     };
 }
 

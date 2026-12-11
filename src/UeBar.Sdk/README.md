@@ -10,10 +10,11 @@ for pins on the screen, picking a screen area or global hotkeys (interface 1.5),
 a choice popup with search, pasting into the previous window, watching the clipboard and taking over a hotkey like Win+V (1.7),
 content actions ("Summarize", "Ask …") for texts, screenshots and clipboard entries with the answer window of ue Bar (1.8),
 a chat with several images per message, quick actions, a chat inside a tile (`ChatElement`) and tab templates (1.9),
-bus actions described as tools for AI assistants – read or control, parameters, undo (1.10).
+bus actions described as tools for AI assistants – read or control, parameters, undo (1.10),
+image parameters, "asks by default", screenshots without picking and a note on the Tools page (1.11).
 
 ```xml
-<PackageReference Include="UeBar.Sdk" Version="1.10.0" />
+<PackageReference Include="UeBar.Sdk" Version="1.11.0" />
 ```
 
 ```

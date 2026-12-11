@@ -274,6 +274,33 @@ public sealed class PinServiceTests
     }
 
     [Fact]
+    public async Task An_assistant_pins_an_image_of_its_conversation_and_can_undo_it()
+    {
+        // P3-5: the core puts the PNG in place of the image ID; the pin belongs to the user (owner: pins), undo closes it.
+        await using var env = new TestEnv();
+        using var dir = new TempDirectory();
+        var pins = new PinManager(dir.Path, env.Log);
+        PinCommands.Register(pins, new QuickCommandService(env.Registry, env.Log), env.Bus);
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+        var described = env.Bus.GetDescribedActions().Single(a => a.ActionId == PinCommands.CreateImageAction);
+        Assert.Equal((AgentToolKind.Control, AgentParameterType.Image), (described.Description.Kind, described.Description.Parameters[0].Type));
+
+        var args = new JsonObject { ["image"] = Convert.ToBase64String(png), ["title"] = "Screenshot" };
+        var made = await env.Bus.InvokeAsHostAsync("claude", PinCommands.CreateImageAction, args, TimeSpan.FromSeconds(10), default);
+        Assert.True(made.Success, made.Message);
+        var pin = Assert.Single(pins.Pins);
+        Assert.Equal((PinKind.Image, "Screenshot"), (pin.Kind, pin.Title));
+
+        var undo = described.Description.UndoOf!(args, made.Value);
+        Assert.True((await env.Bus.InvokeAsHostAsync("claude", undo!.ActionId, undo.Arguments, TimeSpan.FromSeconds(10), default)).Success);
+        Assert.Empty(pins.Pins);
+
+        var broken = await env.Bus.InvokeAsHostAsync("claude", PinCommands.CreateImageAction, new JsonObject { ["image"] = "kein bild" }, TimeSpan.FromSeconds(10), default);
+        Assert.False(broken.Success);
+    }
+
+    [Fact]
     public async Task Quick_command_pin_creates_a_note_and_is_a_whole_word()
     {
         await using var env = new TestEnv();

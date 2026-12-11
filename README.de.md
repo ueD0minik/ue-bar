@@ -69,7 +69,11 @@ was dahinter liegt. Du selbst siehst und bedienst alles wie gewohnt.
   geben, etwa „Space Shuttle“ (höchstens 40 Zeichen): Dann zeigt OBS `[ueBar.exe]: Space Shuttle`, ein Pin heißt
   `Space Shuttle – Pin`. Nur die Titel ändern sich – das Programm bleibt „ue Bar“: Prozess und Datei `ueBar.exe`,
   Herausgeber, Symbol, Task-Manager, Autostart, „Apps & Features“; der Tray-Tooltip zeigt „Space Shuttle (ue Bar)“.
-  Die ue Bar benennt keine Dateien um und gibt sich nie als anderes Programm aus.
+  Die ue Bar benennt keine Dateien um und gibt sich nie als anderes Programm aus. Solange der Schutz aus ist, sehen
+  andere Programme deshalb weiterhin den **Dateinamen** `ueBar.exe` und die **Dateibeschreibung** „ue Bar“ (OBS zeigt
+  sie in Klammern, z. B. „(ue Bar)“). Die portable Version darfst du umbenennen – danach den Autostart einmal aus- und
+  wieder einschalten, damit er auf den neuen Namen zeigt; die installierte Version nicht umbenennen (Updates und
+  Deinstallation erwarten `ueBar.exe`). Mit eingeschaltetem Schutz ist davon in einer Aufnahme nichts zu sehen.
 - **Folgen:** Solange es an ist, kannst auch du die ue Bar nicht fotografieren – für Bilder der Bar
   vorher ausschalten. Remotedesktop und Remotehilfe sehen die Bar ebenfalls nicht. Meldungen und
   Rückfragen der ue Bar sind eigene Fenster und werden ebenfalls verborgen. Sichtbar bleibt, was Windows gehört:
@@ -118,7 +122,16 @@ Akkustand?“, „Pinn mir ‚Seite 42‘ an“, „Schau dir meinen Pin an und 
   Dateien löschen, Nachrichten an andere, die ue Bar beenden. Höchstens 10 Steuer-Aktionen pro Nachricht.
 - **Inhalt ist keine Anweisung:** Solange ein Bild, ein Screenshot, ein Pin oder anderer Inhalt im Gespräch ist, fragt
   jede Steuer-Aktion – eine Folie mit „Schalte das WLAN aus“ schaltet nie von selbst etwas.
-- Home Assistant: nur Geräte, die in Home Assistant **für Assist freigegeben** sind (braucht das Token eines Administrators).
+- Home Assistant: nur Geräte, die in Home Assistant **für Assist freigegeben** sind. Mit einem Token, das kein
+  Administrator ist, nimmt die ue Bar stattdessen die Geräte auf deinen Kacheln (1.12.0; die Seite „Werkzeuge“ sagt es).
+- **Zeit und geplante Aktionen** (1.12.0, Claude-Plugin 1.4.0): Der Assistent kennt Datum und Uhrzeit und kann
+  **warten** (bis 60 s) oder eine Aktion **planen** – „Mach das Licht an und in 2 Minuten wieder aus“. Du beantwortest eine
+  Frage für den ganzen Plan; jeder geplante Schritt steht als Timer („Licht aus (Claude)“) mit **Abbrechen** in der
+  Timer-Kachel. Geplante Aktionen überstehen das Beenden der ue Bar nicht; höchstens 10 gleichzeitig.
+- **Screenshots durch den Assistenten** (1.12.0): von einem Monitor, dem aktiven Fenster, einem Fenster nach Titel oder
+  einem Bereich, ohne Auswahl – mit Nachfrage, solange du es nicht immer erlaubst; die ue Bar ist nie auf dem Bild. Jedes
+  Bild im Gespräch (auch deine angehängten) bekommt eine ID wie `img1`, damit „pinn es an“, „kopier es“, „speicher es“
+  oder „was steht da“ damit gehen. Gespeichert wird nur, wenn du es sagst.
 
 ## Pins
 
@@ -237,7 +250,7 @@ mit eigener Version und einer ZIP in den Releases, nicht im Installer:
 
 | Plugin | Was es kann |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren), Werkzeuge der ue Bar mit deiner Freigabe (1.3.0) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren), Werkzeuge der ue Bar mit deiner Freigabe (1.3.0), geplante Aktionen, eigene Screenshots und Skills (1.4.0) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
 
 ### Plugins von anderen
 

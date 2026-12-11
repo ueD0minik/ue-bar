@@ -9,7 +9,7 @@ using UeBar.Core.Logging;
 namespace UeBar.Core.Modules;
 
 /// <summary>Context of a running module. Each start gets a new context with its own token.</summary>
-internal sealed partial class ModuleContext : IModuleContext, IModuleSecrets, IHostInfo, IUiLanguageInfo, IDeviceBatteryCatalog, IPinService, IScreenAreaPicker, IClipboardAccess, IFileSaveDialog, IDisposable
+internal sealed partial class ModuleContext : IModuleContext, IModuleSecrets, IHostInfo, IUiLanguageInfo, IDeviceBatteryCatalog, IPinService, IScreenAreaPicker, IScreenCapture, IClipboardAccess, IFileSaveDialog, IDisposable
 {
     private readonly ModuleGuard _guard;
     private readonly string _dataRoot;
@@ -128,6 +128,19 @@ internal sealed partial class ModuleContext : IModuleContext, IModuleSecrets, IH
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Stopping);
         return await picker.PickScreenAreaAsync(request, linked.Token).ConfigureAwait(false);
+    }
+
+    public async Task<ScreenCaptureResult> CaptureScreenAsync(ScreenCaptureRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_host.ScreenCapture is not { } capture)
+        {
+            throw new InvalidOperationException("Screenshots are not available here");
+        }
+
+        Stopping.ThrowIfCancellationRequested();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, Stopping);
+        return await capture.CaptureScreenAsync(request, linked.Token).ConfigureAwait(false);
     }
 
     public Task<bool> SetTextAsync(string text, CancellationToken cancellationToken)

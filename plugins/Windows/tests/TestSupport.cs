@@ -319,6 +319,10 @@ internal sealed class FakeSystem : ISystemPlatform
 
     public void SetBrightness(int percent) => Brightness = percent;
 
+    public int DisplaysOff { get; private set; }
+
+    public void TurnDisplaysOff() => DisplaysOff++;
+
     public void Dispose()
     {
     }

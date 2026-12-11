@@ -110,8 +110,9 @@ The diagnostics page shows the user and whether it is an admin.
 An assistant plugin (e.g. Claude) may **read** and **control** (asks first) your devices – but only the entities you
 **exposed to Assist** in Home Assistant (Settings → Voice assistants → Expose); ue Bar keeps no second list. Only fixed
 services: on/off/toggle, brightness, temperature and HVAC mode, media, volume, scenes and scripts – never a free service
-call; most steps can be undone. Reading the exposed list needs the token of an **administrator**; with another token the
-assistant gets a clear message instead.
+call; most steps can be undone. Reading the exposed list needs the token of an **administrator**. With another token
+(safer, and fine) ue Bar 1.12.0 uses **the devices on your tiles** instead – only those can be read and controlled, and
+the Tools page says so.
 
 ## Diagnostics
 

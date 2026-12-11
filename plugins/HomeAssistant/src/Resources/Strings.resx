@@ -846,4 +846,7 @@
   <data name="ToolLabel_HomeAssistantControlDevices" xml:space="preserve">
     <value>Home Assistant: control devices</value>
   </data>
+  <data name="Tools_NonAdminNote" xml:space="preserve">
+    <value>The Home Assistant token is no administrator: Home Assistant does not tell which devices are exposed to Assist. The assistant therefore sees and controls only the devices on your Home Assistant tiles.</value>
+  </data>
 </root>

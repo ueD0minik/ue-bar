@@ -176,6 +176,10 @@ internal static class DemoPlatform
 
         public void SetBrightness(int percent) => _brightness = percent;
 
+        public void TurnDisplaysOff()
+        {
+        }
+
         public void Dispose()
         {
         }

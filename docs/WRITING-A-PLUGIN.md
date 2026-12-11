@@ -33,7 +33,7 @@ in a release is called `ueBar-plugin-<id>-<version>.zip`.
 ```powershell
 dotnet new classlib -n MyPlugin -f net10.0
 cd MyPlugin
-dotnet add package UeBar.Sdk --version 1.10.0
+dotnet add package UeBar.Sdk --version 1.11.0
 ```
 
 - Target `net10.0` (not `net10.0-windows`): plugins do not reference WPF. A plugin that needs
@@ -481,7 +481,7 @@ public IReadOnlyList<TabTemplate> TabTemplates =>
 ];
 ```
 
-### Tools for AI assistants (1.10)
+### Tools for AI assistants (1.10, 1.11)
 
 Since ue Bar 1.11.0 an assistant plugin (e.g. Claude) can read and control things in ue Bar – **through your bus
 actions, if you describe them**. An action without a description never becomes a tool.
@@ -514,6 +514,22 @@ context.Bus.PublishDescribedAction("me.lamp", HandleLampAsync, new BusActionDesc
 - An **assistant plugin** implements `IAgentToolUser` and asks `IContentResponse.AgentTools` while it sends a message:
   the allowed tools with JSON schemas, the instructions to add to its system prompt, and `CallAsync` – the core checks,
   asks the user, runs the action and gives back text and images. Nothing of this runs while nobody sends.
+
+**1.11 (ue Bar 1.12.0)** – images, asking by default, screenshots without picking, a note:
+
+- **`AgentParameterType.Image`:** a parameter that takes an image of the conversation. The assistant gives an image ID
+  (`img1` …, only in the core's memory); the core puts the PNG as base64 in its place before your handler runs – you
+  never see an ID, and an unknown ID never reaches you.
+- **`AskByDefault`:** a `Read` action that is privacy-relevant (e.g. a screenshot) asks by default; the user can still
+  choose "Always allow".
+- **`IScreenCapture`** (cast the module context): `CaptureScreenAsync(new ScreenCaptureRequest(ScreenCaptureMode.Monitor)
+  { MonitorNumber = 2 })` – a monitor, the active window, a window by title or a region, without the picking overlay.
+  ue Bar's own windows are never on the picture. Use it only when the user asked for it (e.g. as a tool that asks).
+- **`IAgentToolNote`** on your module: one sentence the Tools page shows above your tools (e.g. "uses the devices on
+  your tiles, because …").
+- The core has two tools of its own: **wait** (up to 60 s) and **plan** – another tool runs later through a timer of
+  the Timer plugin. Nothing to do for you: a planned call of your action is the same call as a direct one.
+- A plugin that uses these types needs `sdkVersion` `1.11`.
 
 ### Entries of a settings list as tiles (1.5)
 

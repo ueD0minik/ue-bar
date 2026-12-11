@@ -248,6 +248,79 @@ public sealed class ScreenshotTests
     }
 
     [Fact]
+    public async Task The_assistant_takes_screenshots_without_picking_in_every_mode()
+    {
+        // P3-5: no overlay, no click – the app captures (and leaves its own windows out, see ScreenCaptureService).
+        await using var env = await new ShotEnv().StartAsync();
+        var bus = env.Bus;
+        var described = bus.GetDescribedActions().Single(a => a.ActionId == ScreenshotModule.AssistantCaptureAction);
+        Assert.Equal((AgentToolKind.Read, true, true), (described.Description.Kind, described.Description.AskByDefault, described.Description.ReturnsImage));
+
+        async Task<JsonNode> TakeAsync(JsonObject? args)
+        {
+            var result = await bus.InvokeAsHostAsync("claude", ScreenshotModule.AssistantCaptureAction, args, TimeSpan.FromSeconds(10), default);
+            Assert.True(result.Success, result.Message);
+            return result.Value!;
+        }
+
+        var monitor = await TakeAsync(null);
+        Assert.Equal(Convert.ToBase64String(Png.Tiny), monitor["imagePng"]!.GetValue<string>());
+        Assert.Equal(1920, monitor["width"]!.GetValue<int>());
+        await TakeAsync(new JsonObject { ["mode"] = "monitor", ["monitor"] = 2 });
+        var active = await TakeAsync(new JsonObject { ["mode"] = "active_window" });
+        Assert.Equal("Editor – Notizen", active["window"]!.GetValue<string>());
+        await TakeAsync(new JsonObject { ["mode"] = "window", ["title"] = "Notizen" });
+        await TakeAsync(new JsonObject { ["mode"] = "region", ["x"] = 10, ["y"] = 20, ["width"] = 300, ["height"] = 200 });
+
+        Assert.Equal(
+            [ScreenCaptureMode.Monitor, ScreenCaptureMode.Monitor, ScreenCaptureMode.ActiveWindow, ScreenCaptureMode.Window, ScreenCaptureMode.Region],
+            env.Capture.Requests.Select(r => r.Mode));
+        Assert.Equal((null, 2), (env.Capture.Requests[0].MonitorNumber, env.Capture.Requests[1].MonitorNumber)); // default: the one with the mouse
+        Assert.Equal("Notizen", env.Capture.Requests[3].WindowTitle);
+        Assert.Equal(new ScreenRect(10, 20, 300, 200), env.Capture.Requests[4].Region);
+        Assert.Empty(env.Picker.Requests); // no overlay
+        Assert.Empty(env.Pins.Pins);        // nothing pinned, copied or saved on its own
+        Assert.Empty(env.Clipboard.Images);
+
+        // Wrong arguments: an understandable error, no picture.
+        var noTitle = await bus.InvokeAsHostAsync("claude", ScreenshotModule.AssistantCaptureAction, new JsonObject { ["mode"] = "window" }, TimeSpan.FromSeconds(10), default);
+        Assert.False(noTitle.Success);
+        Assert.Contains("title", noTitle.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_assistant_copies_saves_and_reads_an_image_of_the_conversation()
+    {
+        // The core puts the PNG in place of the image ID (see AgentScheduleTests in the core) – the plugin gets bytes.
+        await using var env = await new ShotEnv().StartAsync();
+        var folder = Path.Combine(env.DataDirectory, "shots");
+        await env.SettingsAsync((ShotOptions.FolderKey, folder));
+        var image = new JsonObject { ["image"] = Convert.ToBase64String(Png.Tiny) };
+        var bus = env.Bus;
+
+        var copied = await bus.InvokeAsHostAsync("claude", ScreenshotModule.AssistantCopyAction, image.DeepClone(), TimeSpan.FromSeconds(10), default);
+        Assert.True(copied.Success, copied.Message);
+        Assert.Equal(Png.Tiny, Assert.Single(env.Clipboard.Images));
+
+        var saved = await bus.InvokeAsHostAsync("claude", ScreenshotModule.AssistantSaveAction, image.DeepClone(), TimeSpan.FromSeconds(10), default);
+        Assert.True(saved.Success, saved.Message);
+        var file = Assert.Single(Directory.GetFiles(folder, "*.png"));
+        Assert.Equal(Png.Tiny, await File.ReadAllBytesAsync(file));
+        Assert.DoesNotContain(folder, saved.Value!.ToJsonString(), StringComparison.OrdinalIgnoreCase); // no path to the AI
+
+        var read = await bus.InvokeAsHostAsync("claude", ScreenshotModule.AssistantOcrAction, image.DeepClone(), TimeSpan.FromSeconds(10), default);
+        Assert.True(read.Success, read.Message);
+        Assert.Contains("Hallo Welt", read.Value!["text"]!.GetValue<string>(), StringComparison.Ordinal);
+
+        foreach (var id in new[] { ScreenshotModule.AssistantCopyAction, ScreenshotModule.AssistantSaveAction })
+        {
+            var d = bus.GetDescribedActions().Single(a => a.ActionId == id).Description;
+            Assert.Equal(AgentToolKind.Control, d.Kind); // pin, copy and save are control actions
+            Assert.Equal(AgentParameterType.Image, Assert.Single(d.Parameters).Type);
+        }
+    }
+
+    [Fact]
     public async Task Bus_action_capture_needs_a_permission_and_starts_a_capture()
     {
         await using var env = await new ShotEnv().StartAsync();

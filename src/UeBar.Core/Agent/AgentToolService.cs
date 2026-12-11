@@ -64,6 +64,15 @@ public sealed record AgentToolEntry(DescribedAction Action, string ToolName, Age
 /// </summary>
 public sealed class AgentToolService
 {
+    /// <summary>Owner of the core's own tools (P3-5: wait, plan) on the bus and on the settings page.</summary>
+    public const string HostId = "assistant";
+
+    public const string WaitAction = "agent.wait";
+    public const string ScheduleAction = "agent.schedule";
+
+    /// <summary>Longest pause of the tool "wait".</summary>
+    public const int MaxWaitSeconds = 60;
+
     /// <summary>Control actions without a new message of the user, then stop.</summary>
     public const int MaxControlPerMessage = 10;
 
@@ -93,11 +102,60 @@ public sealed class AgentToolService
     private readonly IUeLogger _log;
     private readonly Lock _lock = new();
 
-    public AgentToolService(ModuleBus bus, IAgentToolSettingsStore store, IUeLogger log)
+    public AgentToolService(ModuleBus bus, IAgentToolSettingsStore store, IUeLogger log, TimeProvider? time = null, string? scheduleMarkerFile = null)
     {
         _bus = bus;
         _store = store;
         _log = log;
+        Time = time ?? TimeProvider.System;
+        PublishCoreTools(bus.For(HostId));
+        Scheduler = new AgentScheduler(this, scheduleMarkerFile);
+    }
+
+    /// <summary>P3-5: actions planned for later (through the Timer plugin).</summary>
+    public AgentScheduler Scheduler { get; }
+
+    /// <summary>The clock (tests: a fake one).</summary>
+    public TimeProvider Time { get; }
+
+    /// <summary>The time zone of "at 18:00" (the PC's).</summary>
+    public TimeZoneInfo TimeZone { get; init; } = TimeZoneInfo.Local;
+
+    /// <summary>Shows a notification (the app: the notification hub) – the outcome of a planned action.</summary>
+    public Action<UeNotification>? Notify { get; set; }
+
+    /// <summary>Display name of an assistant plugin ("Claude") for timer names and notifications.</summary>
+    public Func<string, string?>? DisplayName { get; set; }
+
+    internal string ConsumerName(string consumerId) =>
+        DisplayName?.Invoke(consumerId) is { Length: > 0 } name ? name : consumerId.Length > 0 ? char.ToUpperInvariant(consumerId[0]) + consumerId[1..] : consumerId;
+
+    /// <summary>
+    /// The core's own tools (P3-5). They run inside the tool session (they need the conversation); on the bus they only
+    /// exist so that the settings page lists them with a policy like every tool.
+    /// </summary>
+    private static void PublishCoreTools(IModuleBus bus)
+    {
+        static Task<JsonNode?> OnlyForAssistants(BusCall call, CancellationToken ct) =>
+            throw new InvalidOperationException("Only an assistant's tool session runs this action");
+
+        bus.PublishDescribedAction(WaitAction, OnlyForAssistants, new BusActionDescription(
+            $"Wait a few seconds before the next tool (at most {MaxWaitSeconds} s), e.g. Wi-Fi on, wait 5 s, Wi-Fi off. For longer times use agent_schedule.",
+            AgentToolKind.Read)
+        {
+            Label = Localization.CoreText.T.Get("ToolLabel_Wait", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = Localization.CoreText.T.Get("ToolLabel_Wait", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters = [new("seconds", AgentParameterType.Integer, "Seconds to wait") { Required = true, Minimum = 1, Maximum = MaxWaitSeconds }],
+            DescribeCall = args => Localization.CoreText.T.Format("Agent_Wait", args?["seconds"]?.ToJsonString() ?? "?"),
+        });
+        bus.PublishDescribedAction(ScheduleAction, OnlyForAssistants, new BusActionDescription(
+            "Run other tools later (after a delay or at a time of day, at most 24 h ahead) – also several at once, with delay 0 = now. "
+            + "The user approves the whole plan once; the planned steps show as timers and run even if the chat is closed.",
+            AgentToolKind.Control)
+        {
+            Label = Localization.CoreText.T.Get("ToolLabel_Schedule", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = Localization.CoreText.T.Get("ToolLabel_Schedule", System.Globalization.CultureInfo.GetCultureInfo("de")),
+        });
     }
 
     /// <summary>UI language for labels ("de" → <see cref="BusActionDescription.LabelDe"/>).</summary>
@@ -146,7 +204,9 @@ public sealed class AgentToolService
 
     /// <summary>The default: private things off, reading without asking, control with asking.</summary>
     public static AgentToolPolicy DefaultPolicy(BusActionDescription description) =>
-        description.Private ? AgentToolPolicy.Off : description.Kind == AgentToolKind.Read ? AgentToolPolicy.Always : AgentToolPolicy.Ask;
+        description.Private ? AgentToolPolicy.Off
+        : description.Kind == AgentToolKind.Read && !description.AskByDefault ? AgentToolPolicy.Always
+        : AgentToolPolicy.Ask;
 
     public AgentToolPolicy GetPolicy(string consumerId, DescribedAction action)
     {
@@ -234,7 +294,8 @@ public sealed class AgentToolService
                 continue; // two IDs map to the same name – the first wins
             }
 
-            tools.Add((new AgentTool(entry.ToolName, entry.Action.OwnerModuleId, entry.Action.Description.Summary, AgentToolSchema.Of(entry.Action.Description), entry.Action.Description.Kind), entry.Action));
+            var schema = entry.Action.ActionId == ScheduleAction ? AgentToolSchema.Schedule : AgentToolSchema.Of(entry.Action.Description);
+            tools.Add((new AgentTool(entry.ToolName, entry.Action.OwnerModuleId, entry.Action.Description.Summary, schema, entry.Action.Description.Kind), entry.Action));
         }
 
         return new AgentToolSession(this, consumerId, chat, tools, turn);
@@ -270,6 +331,18 @@ public interface IAgentToolChat
     /// <summary>Content of others is in the conversation (images, marked text, pins, a tool result with content).</summary>
     bool ContainsContent { get; }
 
+    /// <summary>
+    /// P3-5: the images of the conversation with their IDs ("img1" …) – the user's attachments (registered when first
+    /// asked) and pictures of tools. Memory only, forgotten with the conversation.
+    /// </summary>
+    IReadOnlyList<AgentChatImage> Images { get; }
+
+    /// <summary>P3-5: a picture of a tool gets an ID of this conversation.</summary>
+    string RegisterImage(byte[] png, string origin);
+
+    /// <summary>P3-5: a small preview in the step (a screenshot of a tool).</summary>
+    void SetStepImage(string stepId, byte[] png);
+
     /// <summary>A tool brought content of others into the conversation.</summary>
     void MarkContent();
 
@@ -282,6 +355,9 @@ public interface IAgentToolChat
     /// <summary>The step's outcome; <paramref name="undo"/> gives it an "Undo" button.</summary>
     void FinishStep(string stepId, AgentStepOutcome outcome, string? detail = null, Func<CancellationToken, Task<bool>>? undo = null);
 }
+
+/// <summary>An image of the conversation (P3-5): its ID for the tools, where it came from (English, for the AI).</summary>
+public sealed record AgentChatImage(string Id, string Origin, byte[] Png);
 
 public enum AgentStepOutcome
 {

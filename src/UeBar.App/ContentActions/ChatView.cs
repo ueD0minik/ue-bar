@@ -1139,12 +1139,25 @@ internal sealed class ChatView : UserControl
             text.Inlines.Add(new System.Windows.Documents.Run(" · " + state) { Foreground = Res("SubTextBrush") });
         }
 
-        if (step.Detail is { Length: > 0 } detail && step.State is ToolStepState.Failed or ToolStepState.Stopped)
+        if (step.Detail is { Length: > 0 } detail && step.State is ToolStepState.Failed or ToolStepState.Stopped or ToolStepState.Done)
         {
             text.Inlines.Add(new System.Windows.Documents.Run(" – " + detail) { Foreground = Res("SubTextBrush") });
         }
 
-        row.Children.Add(text);
+        if (step.Image is not { } picture)
+        {
+            row.Children.Add(text);
+            return row;
+        }
+
+        // P3-5: a screenshot of a tool – small below the line; a click opens it large.
+        var withPicture = new StackPanel();
+        withPicture.Children.Add(text);
+        var thumb = ImageThumb(picture, 56);
+        thumb.HorizontalAlignment = HorizontalAlignment.Left;
+        thumb.Margin = new Thickness(0, 4, 0, 2);
+        withPicture.Children.Add(thumb);
+        row.Children.Add(withPicture);
         return row;
     }
 

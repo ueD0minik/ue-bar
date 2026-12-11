@@ -19,11 +19,11 @@ public sealed class AgentToolTests
     private static readonly byte[] Png = [137, 80, 78, 71, 9];
 
     [Fact]
-    public void Contract_is_1_10()
+    public void Contract_is_1_11()
     {
-        Assert.Equal(new Version(1, 10), CoreApiVersion.Version);
-        Assert.Equal("1.10", CoreApiVersion.Text);
-        Assert.True(CoreApiVersion.Supports(new Version(1, 9)));
+        Assert.Equal(new Version(1, 11), CoreApiVersion.Version);
+        Assert.Equal("1.11", CoreApiVersion.Text);
+        Assert.True(CoreApiVersion.Supports(new Version(1, 10)));
     }
 
     [Fact]
@@ -42,7 +42,8 @@ public sealed class AgentToolTests
 
         Assert.NotNull(tools);
         var names = tools!.Tools.Select(t => t.Name).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(["dev_read", "dev_switch", "dev_text"], names); // not: private, never (notify), undescribed, own
+        // not: private, never (notify), undescribed, own; P3-5: the app's own tools wait and schedule are always there
+        Assert.Equal(["agent_schedule", "agent_wait", "dev_read", "dev_switch", "dev_text"], names);
         Assert.Equal(AgentToolKind.Read, tools.Tools.Single(t => t.Name == "dev_read").Kind);
         var sw = tools.Tools.Single(t => t.Name == "dev_switch");
         Assert.Equal((AgentToolKind.Control, "dev"), (sw.Kind, sw.ProviderModuleId));

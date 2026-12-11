@@ -66,6 +66,10 @@ using everything as usual.
   40 characters): then OBS shows `[ueBar.exe]: Space Shuttle`, a pin `Space Shuttle – Pin`. Only the titles change –
   the program stays "ue Bar": process and file `ueBar.exe`, publisher, icon, Task Manager, autostart, "Apps &
   features"; the tray tooltip shows "Space Shuttle (ue Bar)". ue Bar never renames files or poses as another program.
+  So while the protection is off, other programs still see the **file name** `ueBar.exe` and the **file description**
+  "ue Bar" (OBS shows it in brackets, e.g. "(ue Bar)"). The portable version may be renamed – then switch autostart off
+  and on once, so it points to the new name; do not rename the installed version (updates and uninstall expect
+  `ueBar.exe`). With the protection on, none of this is visible in a capture.
 - **Side effects:** while it is on, you cannot take pictures of ue Bar yourself either – switch it off
   for screenshots of the bar. Remote desktop and remote help do not see the bar either. Messages and
   questions of ue Bar are its own windows and are hidden, too. What belongs to Windows stays visible: file dialogs
@@ -113,7 +117,16 @@ An assistant plugin such as Claude (plugin 1.3.0) can read and control things in
   messages to others, quitting ue Bar. At most 10 control actions per message.
 - **Content is not an instruction:** while a picture, a screenshot, a pin or other content is in the conversation, every
   control action asks – a slide that says "switch off the Wi-Fi" never switches anything by itself.
-- Home Assistant: only devices **exposed to Assist** in Home Assistant (needs an administrator's token).
+- Home Assistant: only devices **exposed to Assist** in Home Assistant. With a token that is no administrator's, the
+  devices on your tiles take their place (1.12.0; the Tools page says so).
+- **Time and planned actions** (1.12.0, Claude plugin 1.4.0): the assistant knows date and time and can **wait** (up
+  to 60 s) or **plan** an action – "turn the light on and in 2 minutes off again". You answer one question for the whole
+  plan; every planned step shows as a timer ("Light off (Claude)") with **Stop** on the timer tile. Planned actions do
+  not survive closing ue Bar; at most 10 at a time.
+- **Screenshots by the assistant** (1.12.0): of a monitor, the active window, a window by title or a region, without
+  picking – it asks first unless you allow it always; ue Bar is never on the picture. Every image of the conversation
+  (also the ones you attach) gets an ID like `img1`, so "pin it", "copy it", "save it" or "what does it say" work on it.
+  Nothing is saved unless you ask to save.
 
 ## Pins
 
@@ -226,7 +239,7 @@ its own version and a ZIP in the releases, not part of the installer:
 
 | Plugin | What it does |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct), tools of ue Bar with your OK (1.3.0) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct), tools of ue Bar with your OK (1.3.0), planned actions, own screenshots and skills (1.4.0) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
 
 ### Plugins by others
 

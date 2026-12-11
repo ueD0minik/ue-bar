@@ -91,6 +91,46 @@ public sealed class HaToolsTests
         Assert.Contains("administrator", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Without_an_admin_token_the_assistant_sees_and_controls_the_devices_on_the_tiles()
+    {
+        // P3-5 (planning): Home Assistant does not tell a non-admin what is exposed to Assist – the devices on the user's
+        // tiles take its place, and the settings page "Tools" says so.
+        await using var server = Server();
+        server.IsAdmin = false;
+        await using var run = await ConnectAsync(server);
+        var bus = new CapturingBus();
+        var tiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "light.hidden", "switch.example_fan" };
+        var tools = new HaTools(run.Client, TimeProvider.System, () => tiles);
+        tools.Register(bus);
+
+        var result = await bus.CallAsync(HaTools.DevicesAction, null);
+
+        var ids = result!["devices"]!.AsArray().Select(d => d!["entity_id"]!.GetValue<string>()).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["light.hidden", "switch.example_fan"], ids); // the tiles, not the Assist list
+        Assert.Contains("tiles", result["note"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.True(tools.UsesTileFallback);
+
+        await bus.CallAsync(HaTools.ControlAction, new JsonObject { ["entity_id"] = "light.hidden", ["action"] = "turn_on" });
+        Assert.Single(server.ReceivedOfType("call_service"));
+        var notOnTile = await Assert.ThrowsAsync<ArgumentException>(() => bus.CallAsync(HaTools.ControlAction, new JsonObject { ["entity_id"] = "light.example_room", ["action"] = "turn_on" }));
+        Assert.Contains("tiles", notOnTile.Message, StringComparison.Ordinal);
+        Assert.Single(server.ReceivedOfType("call_service"));
+    }
+
+    [Fact]
+    public async Task The_module_explains_the_tile_fallback_on_the_tools_page()
+    {
+        await using var env = new HaTileTests.TileEnv();
+        await env.StartAsync();
+        Assert.Null(env.Module.AgentToolNote); // admin: the Assist list
+
+        env.Server.IsAdmin = false;
+        await env.Registry.RestartModuleAsync(HomeAssistantModule.ModuleId);
+        Assert.True(await Wait.UntilAsync(() => env.Module.Client.IsAdmin == false));
+        Assert.Contains("Kachel", env.Module.AgentToolNote ?? "", StringComparison.Ordinal);
+    }
+
     private static FakeHaServer Server()
     {
         var server = new FakeHaServer();

@@ -181,6 +181,22 @@ internal sealed partial class SystemPlatform : ISystemPlatform
         }
     }
 
+    /// <summary>
+    /// P3-5: <c>WM_SYSCOMMAND</c> / <c>SC_MONITORPOWER</c> 2 to all top-level windows – posted, so a hanging window can not
+    /// block the call. Windows turns the monitors on again with the next input.
+    /// </summary>
+    public void TurnDisplaysOff()
+    {
+        if (!PostMessageW(new IntPtr(0xFFFF), 0x0112, new IntPtr(0xF170), new IntPtr(2)))
+        {
+            throw new InvalidOperationException($"The monitors could not be switched off (error {Marshal.GetLastPInvokeError()})");
+        }
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
     private void OnPower(object? sender, object args) => PowerChanged?.Invoke(this, EventArgs.Empty);
 
     public void Dispose()

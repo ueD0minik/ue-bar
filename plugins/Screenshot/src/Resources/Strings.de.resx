@@ -207,4 +207,40 @@
   <data name="ToolLabel_TakeAScreenshotForTheAssistant" xml:space="preserve">
     <value>Screenshot für den Assistenten aufnehmen</value>
   </data>
+  <data name="ToolLabel_CaptureNow" xml:space="preserve">
+    <value>Screenshot aufnehmen (ohne Klick)</value>
+  </data>
+  <data name="ToolLabel_CopyImage" xml:space="preserve">
+    <value>Bild kopieren</value>
+  </data>
+  <data name="ToolLabel_SaveImage" xml:space="preserve">
+    <value>Bild speichern</value>
+  </data>
+  <data name="ToolLabel_OcrImage" xml:space="preserve">
+    <value>Text in einem Bild erkennen</value>
+  </data>
+  <data name="Tool_CaptureMonitor" xml:space="preserve">
+    <value>Screenshot des Bildschirms</value>
+  </data>
+  <data name="Tool_CaptureMonitorNumber" xml:space="preserve">
+    <value>Screenshot von Bildschirm {0}</value>
+  </data>
+  <data name="Tool_CaptureActiveWindow" xml:space="preserve">
+    <value>Screenshot des aktiven Fensters</value>
+  </data>
+  <data name="Tool_CaptureWindow" xml:space="preserve">
+    <value>Screenshot des Fensters „{0}“</value>
+  </data>
+  <data name="Tool_CaptureRegion" xml:space="preserve">
+    <value>Screenshot eines Bereichs</value>
+  </data>
+  <data name="Tool_CopyImage" xml:space="preserve">
+    <value>Bild {0} kopieren</value>
+  </data>
+  <data name="Tool_SaveImage" xml:space="preserve">
+    <value>Bild {0} speichern</value>
+  </data>
+  <data name="Tool_OcrImage" xml:space="preserve">
+    <value>Text in {0} erkennen</value>
+  </data>
 </root>

@@ -64,7 +64,9 @@ internal sealed partial class SettingsWindow
                 groupPanel.Children.Add(ToolRow(service, consumer.Id, entry));
             }
 
-            list.Children.Add(Row(DisplayNameOf(group.Key), null, groupPanel, controlBelow: true));
+            // P3-5 (contract 1.11): a plugin's note on its tools (e.g. why it offers fewer devices than usual).
+            var note = _host.Registry.Invoke(group.Key, "Read tool note", m => (m as IAgentToolNote)?.AgentToolNote) is { Succeeded: true } read ? read.Value : null;
+            list.Children.Add(Row(DisplayNameOf(group.Key), note, groupPanel, controlBelow: true));
         }
 
         rows.Add(list);

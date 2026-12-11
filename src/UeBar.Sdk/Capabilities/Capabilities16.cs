@@ -26,6 +26,13 @@ public enum AgentParameterType
     Integer,
     Number,
     Boolean,
+
+    /// <summary>
+    /// Contract 1.11: an image of the conversation by its ID (e.g. "img2" – a screenshot of a tool or an image the user
+    /// attached). The AI gives the ID; the core puts the PNG as base64 in its place before the action runs. An unknown ID
+    /// is refused by the core.
+    /// </summary>
+    Image,
 }
 
 /// <summary>One parameter of a described bus action. The core checks every call against it before the action runs.</summary>
@@ -92,6 +99,12 @@ public sealed record BusActionDescription(string Summary, AgentToolKind Kind)
     /// Reads private things (e.g. the clipboard history): off until the user switches it on, also for reading.
     /// </summary>
     public bool Private { get; init; }
+
+    /// <summary>
+    /// Contract 1.11: asks by default although it only reads (e.g. a screenshot of the screen) – the user can still choose
+    /// "always allow".
+    /// </summary>
+    public bool AskByDefault { get; init; }
 }
 
 /// <summary>Bus access with descriptions (contract 1.10): the core's <see cref="IModuleBus"/> implements it.</summary>

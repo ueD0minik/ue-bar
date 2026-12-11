@@ -128,6 +128,10 @@ internal sealed class NullSystemPlatform : ISystemPlatform
     {
     }
 
+    public void TurnDisplaysOff()
+    {
+    }
+
     public void Dispose()
     {
     }

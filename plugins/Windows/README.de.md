@@ -113,7 +113,9 @@ Das Plugin veröffentlicht (andere Plugins dürfen sie nur mit Freigabe nutzen):
 Ein Assistenten-Plugin (z. B. Claude) darf: **lesen** – PC-Zustand (Akku, CPU/RAM/Datenträger, WLAN, Bluetooth,
 Lautstärke, Helligkeit), Bluetooth-Geräte mit Akku und die aktuellen Medien (der Titel gilt als Inhalt, nicht als
 Anweisung); **steuern** (fragt vorher) – Lautstärke und Stumm, Medien Wiedergabe/Pause/Weiter/Zurück, WLAN und Bluetooth
-ein/aus, Helligkeit, jeweils mit **Rückgängig**. Einstellungen → Plugin des Assistenten → Werkzeuge.
+ein/aus, Helligkeit, jeweils mit **Rückgängig**; seit ue Bar 1.12.0 auch **Bildschirme ausschalten** (ohne Rückgängig –
+die Maus schaltet sie wieder ein), etwa als geplante Aktion „in 5 Minuten meinen Monitor aus“. Einstellungen → Plugin des
+Assistenten → Werkzeuge.
 
 ## Hinweise
 

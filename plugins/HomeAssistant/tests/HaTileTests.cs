@@ -16,7 +16,7 @@ namespace UeBar.Modules.HomeAssistant.Tests;
 /// </summary>
 public class HaTileTests
 {
-    private sealed class TileEnv : IAsyncDisposable
+    internal sealed class TileEnv : IAsyncDisposable
     {
         private readonly CollectingLogger _log = new();
 
@@ -791,8 +791,25 @@ public class HaTileTests
     public async Task Location_is_home_when_local_and_away_when_disconnected()
     {
         await using var env = new TileEnv();
+        // P3-5: the module sets CurrentLocation first and raises LocationChanged right after, on the connection's thread.
+        // Waiting for the property and then reading the list lost the last event under load (the flaky test) – wait
+        // for the events themselves, and read the list under a lock.
         var seen = new List<DeviceLocation>();
-        env.Module.LocationChanged += (_, l) => seen.Add(l);
+        List<DeviceLocation> Seen()
+        {
+            lock (seen)
+            {
+                return [.. seen];
+            }
+        }
+
+        env.Module.LocationChanged += (_, l) =>
+        {
+            lock (seen)
+            {
+                seen.Add(l);
+            }
+        };
         Assert.Equal(DeviceLocation.Unknown, env.Module.CurrentLocation);
 
         await env.StartAsync();
@@ -800,11 +817,12 @@ public class HaTileTests
 
         env.Server.AcceptConnections = false;
         env.Server.DropAll();
-        Assert.True(await Wait.UntilAsync(() => env.Module.CurrentLocation == DeviceLocation.Away));
+        Assert.True(await Wait.UntilAsync(() => Seen() is [.., DeviceLocation.Away]));
 
         env.Server.AcceptConnections = true;
-        Assert.True(await Wait.UntilAsync(() => env.Module.CurrentLocation == DeviceLocation.Home));
-        Assert.Equal([DeviceLocation.Home, DeviceLocation.Away, DeviceLocation.Home], seen);
+        Assert.True(await Wait.UntilAsync(() => Seen().Count >= 3, timeoutMs: 15000));
+        Assert.Equal([DeviceLocation.Home, DeviceLocation.Away, DeviceLocation.Home], Seen());
+        Assert.Equal(DeviceLocation.Home, env.Module.CurrentLocation);
 
         await env.Registry.StopModuleAsync(HomeAssistantModule.ModuleId);
         Assert.True(await Wait.UntilAsync(() => env.Module.CurrentLocation == DeviceLocation.Unknown));

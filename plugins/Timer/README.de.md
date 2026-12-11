@@ -93,13 +93,19 @@ Das Plugin veröffentlicht selbst (andere dürfen sie nur mit Freigabe nutzen):
 |---|---|---|
 | Aktion | `timer.start` | `{ "minutes" \| "seconds" \| "duration": "1:30", "name"? }` → `{ "id" }` |
 | Aktion | `pomodoro.start` / `pomodoro.stop` | Pomodoro starten (bzw. fortsetzen) / beenden |
-| Ereignis | `timer.finished` | `{ name, seconds, at }` |
+| Ereignis | `timer.finished` | `{ id, name, seconds, at }` (`id` seit 1.12.0) |
+| Ereignis | `timer.removed` | `{ id }` – ein Timer wurde vor Ablauf gestoppt oder entfernt (1.12.0) |
 | Ereignis | `pomodoro.phase_changed` | `{ phase: work/short_break/long_break/idle, round, completedToday }` |
 
 ## Werkzeuge für KI-Assistenten (ue Bar 1.11.0)
 
 Ein Assistenten-Plugin (z. B. Claude) darf die laufenden Timer **lesen** und einen **starten** oder **stoppen** (fragt
 vorher; ein gestarteter Timer lässt sich rückgängig machen). Einstellungen → Plugin des Assistenten → Werkzeuge.
+
+**Geplante Aktionen (ue Bar 1.12.0):** Plant der Assistent etwas für später („in 5 Minuten meinen Monitor aus“), steht es
+hier als Timer mit einem Namen wie „Monitor aus (Claude)“ und der Restzeit. **Abbrechen** in der Timer-Kachel verwirft die
+Aktion. Diese Timer machen keinen eigenen Ton (die ue Bar meldet, was die Aktion getan hat) und werden nie gespeichert –
+nach dem Beenden der ue Bar sind sie weg.
 
 ## Ressourcen
 

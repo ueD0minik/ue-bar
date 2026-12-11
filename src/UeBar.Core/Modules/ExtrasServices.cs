@@ -49,6 +49,9 @@ public sealed class NotificationHub
         }
     }
 
+    /// <summary>A notification of the core itself (P3-5: planned actions of an assistant), shown like a module's.</summary>
+    public void Post(string sourceId, UeNotification notification) => OnNotification(sourceId, notification);
+
     private void OnNotification(string moduleId, UeNotification notification)
     {
         try

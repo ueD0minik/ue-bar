@@ -189,6 +189,7 @@ public partial class App : Application
             _registry.Host.Clipboard = clipboard;
             var picker = new UeBar.App.Capture.ScreenAreaPicker(Dispatcher, _log, () => _bar?.CaptureTarget);
             _registry.Host.ScreenAreaPicker = picker;
+            _registry.Host.ScreenCapture = new UeBar.App.Capture.ScreenCaptureService(Dispatcher, _log); // P3-5
             var saveDialog = new SaveDialog(Dispatcher, settings, _log);
             _registry.Host.SaveDialog = saveDialog.AskAsync;
 
@@ -213,8 +214,10 @@ public partial class App : Application
             };
             contentActions.Ui = _answers;
             // P3-4: bus actions as tools for AI assistants – policies in settings.json, the catalog only while sending.
-            contentActions.AgentTools = new UeBar.Core.Agent.AgentToolService(bus, new UeBar.Core.Agent.SettingsAgentToolStore(settings), _log)
+            var registryForNames = _registry;
+            contentActions.AgentTools = new UeBar.Core.Agent.AgentToolService(bus, new UeBar.Core.Agent.SettingsAgentToolStore(settings), _log, scheduleMarkerFile: paths.PlannedActionsFile)
             {
+                DisplayName = id => registryForNames.Find(id)?.DisplayName,
                 UiLanguage = () => Loc.Culture.TwoLetterISOLanguageName,
             };
             _registry.Host.ContentActions = contentActions;
@@ -275,6 +278,7 @@ public partial class App : Application
             viewModel.Attach();
             var window = new BarWindow();
             _bar = new BarController(window, viewModel, settings, _log, Dispatcher);
+            _bar.DisplayOffChanged += off => _watchdog?.SetDisplayOff(off); // P3-5: no hang dumps while the display is off
             _bar.Start();
             Step("bar started");
 
@@ -301,11 +305,12 @@ public partial class App : Application
             var pluginHotkeys = new PluginHotkeys(_registry, settings, _hotkeys, Dispatcher, _log);
             pluginHotkeys.Start();
             var settingsForExtras = settings;
+            var notifications = new NotificationHub(_registry, _log);
             _extras = new ExtrasController(
                 viewModel,
                 _bar,
                 _registry,
-                new NotificationHub(_registry, _log),
+                notifications,
                 new NowPlayingService(_registry, _log),
                 new PillActivityService(_registry, _log),
                 new AssistService(_registry, quickCommands, _log),
@@ -314,6 +319,14 @@ public partial class App : Application
                 _log,
                 Dispatcher);
             var extras = _extras;
+
+            // P3-5: planned actions of an assistant report like notifications; the ones the last exit let expire, once.
+            if (contentActions.AgentTools is { } agentTools)
+            {
+                agentTools.Notify = n => notifications.Post(UeBar.Core.Agent.AgentToolService.HostId, n);
+                agentTools.Scheduler.ReportExpiredFromLastRun();
+            }
+
             extras.FeedbackToast = new UeBar.App.Capture.ActionFeedbackToast(Dispatcher, () => picker.LastPick);
             void Notice(string text) => Dispatcher.BeginInvoke(() => extras.FeedbackToast?.Show(text, null, TimeSpan.FromSeconds(2.5), [], _ => { }));
             _answers.Notice = Notice;

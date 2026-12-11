@@ -155,6 +155,29 @@ internal sealed class FakeOcr : IShotOcr
     }
 }
 
+/// <summary>P3-5: the app's screenshot without picking – records what was asked, answers with a tiny PNG.</summary>
+internal sealed class FakeScreenCapture : IScreenCapture
+{
+    public List<ScreenCaptureRequest> Requests { get; } = [];
+
+    public byte[] Image { get; set; } = Png.Tiny;
+
+    public Task<ScreenCaptureResult> CaptureScreenAsync(ScreenCaptureRequest request, CancellationToken cancellationToken)
+    {
+        lock (Requests)
+        {
+            Requests.Add(request);
+        }
+
+        var bounds = request.Region ?? new ScreenRect(0, 0, 1920, 1080);
+        return Task.FromResult(new ScreenCaptureResult(Image, bounds)
+        {
+            WindowTitle = request.Mode is ScreenCaptureMode.ActiveWindow or ScreenCaptureMode.Window ? "Editor – Notizen" : null,
+            Monitors = [],
+        });
+    }
+}
+
 /// <summary>A 1×1 PNG (enough for everything that does not decode it).</summary>
 internal static class Png
 {
@@ -207,6 +230,7 @@ internal sealed class ShotEnv : IAsyncDisposable
         Registry.Host.ScreenAreaPicker = Picker;
         Registry.Host.Clipboard = Clipboard;
         Registry.Host.SaveDialog = SaveDialog.AskAsync;
+        Registry.Host.ScreenCapture = Capture;
         Module = new ScreenshotModule(Ocr, Time);
         Module.NotificationReceived += (_, n) =>
         {
@@ -239,6 +263,8 @@ internal sealed class ShotEnv : IAsyncDisposable
     public FakeClipboard Clipboard { get; } = new();
 
     public FakeOcr Ocr { get; } = new();
+
+    public FakeScreenCapture Capture { get; } = new();
 
     public FakeSaveDialog SaveDialog { get; } = new();
 

@@ -396,4 +396,10 @@
   <data name="ToolLabel_SetBrightness" xml:space="preserve">
     <value>Set brightness</value>
   </data>
+  <data name="ToolLabel_DisplaysOff" xml:space="preserve">
+    <value>Turn the monitors off</value>
+  </data>
+  <data name="Tool_DisplaysOff" xml:space="preserve">
+    <value>Turn the monitors off</value>
+  </data>
 </root>

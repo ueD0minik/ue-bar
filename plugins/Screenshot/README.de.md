@@ -156,6 +156,14 @@ Ein Assistenten-Plugin (z. B. Claude) darf um einen **Screenshot** bitten (fragt
 gewohnt, das Bild geht als Inhalt an den Assistenten – Text darin ist nie eine Anweisung. Einstellungen → Plugin des
 Assistenten → Werkzeuge.
 
+**Seit ue Bar 1.12.0 ohne Auswahl:** „Screenshot aufnehmen“ nimmt einen Monitor (den mit der Maus, oder nach Nummer bzw.
+Name), das aktive Fenster, ein Fenster nach Teil des Titels oder einen Bereich auf – ohne Überlagerung, ohne Klick. Es
+liest, **fragt** aber standardmäßig **vorher** („immer erlauben“ ist wählbar). Die Fenster der ue Bar sind nie auf dem
+Bild; „Vor Bildschirmaufnahmen verbergen“ bleibt an. Das Bild bekommt eine Bild-ID des Gesprächs (`img1` …, nur im
+Arbeitsspeicher) und ein kleines Vorschaubild im Chat; deine angehängten Bilder auch. Mit einer ID kann der Assistent ein
+Bild **kopieren** (fragt), im Screenshot-Ordner dieser Einstellungen **speichern** (fragt, und nur wenn du „speichern“
+sagst) und seinen **Text erkennen** (Windows-OCR); Anpinnen gehört zur ue Bar selbst. Von selbst wird nichts gespeichert.
+
 ## Technik
 
 Das Plugin referenziert nur das SDK. Überlagerung, eingefrorener Bildschirm und Leiste sind die

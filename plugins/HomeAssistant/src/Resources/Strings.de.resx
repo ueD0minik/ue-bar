@@ -846,4 +846,7 @@
   <data name="ToolLabel_HomeAssistantControlDevices" xml:space="preserve">
     <value>Home Assistant: Geräte steuern</value>
   </data>
+  <data name="Tools_NonAdminNote" xml:space="preserve">
+    <value>Der Home-Assistant-Token ist kein Administrator: Home Assistant verrät dann nicht, welche Geräte für Assist freigegeben sind. Der Assistent sieht und steuert deshalb nur die Geräte auf deinen Home-Assistant-Kacheln.</value>
+  </data>
 </root>

@@ -114,8 +114,9 @@ Ein Assistenten-Plugin (z. B. Claude) darf deine Geräte **lesen** und **steuern
 die du in Home Assistant **für Assist freigegeben** hast (Einstellungen → Sprachassistenten → Freigeben); die ue Bar
 führt keine zweite Liste. Nur feste Dienste: ein/aus/umschalten, Helligkeit, Temperatur und Heizmodus, Medien,
 Lautstärke, Szenen und Skripte – nie ein freier Dienstaufruf; die meisten Schritte lassen sich rückgängig machen. Die
-Freigabe-Liste lesen braucht das Token eines **Administrators**; mit einem anderen Token bekommt der Assistent eine klare
-Meldung.
+Freigabe-Liste lesen braucht das Token eines **Administrators**. Mit einem anderen Token (sicherer, und völlig in Ordnung)
+nimmt die ue Bar 1.12.0 stattdessen **die Geräte auf deinen Kacheln** – nur die lassen sich lesen und steuern, und die
+Seite „Werkzeuge“ sagt das.
 
 ## Diagnose
 

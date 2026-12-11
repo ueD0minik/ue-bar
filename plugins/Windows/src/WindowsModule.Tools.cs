@@ -123,6 +123,18 @@ public sealed partial class WindowsModule
             DescribeCall = args => T.Format("Tool_Brightness", Percent(args?["percent"])),
             UndoOf = (_, result) => result?["previous"] is JsonValue p ? new BusUndo("win.brightness", new JsonObject { ["percent"] = p.DeepClone() }) : null,
         });
+
+        // P3-5: "… and in 5 minutes my monitor off" – no undo: the next mouse move turns the monitors on again.
+        bus.PublishDescribedAction("win.displays_off", (_, _) =>
+        {
+            Platform.System.TurnDisplaysOff();
+            return Task.FromResult<JsonNode?>(new JsonObject { ["off"] = true, ["note"] = "The next mouse move or key press turns them on again." });
+        }, new BusActionDescription("Switch the monitors off (energy saving). Moving the mouse turns them on again.", AgentToolKind.Control)
+        {
+            Label = T.Get("ToolLabel_DisplaysOff", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = T.Get("ToolLabel_DisplaysOff", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            DescribeCall = _ => T["Tool_DisplaysOff"],
+        });
     }
 
     /// <summary>Reads what the tiles read only while visible – once, on request.</summary>

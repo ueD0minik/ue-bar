@@ -20,7 +20,7 @@ $ErrorActionPreference = "Stop"
 $app = Split-Path -Parent $PSScriptRoot
 # The CI Desktop step: only the WPF app has Desktop tests.
 if ($Ci -and $Desktop -and -not $Project) { $Project = "tests/UeBar.App.Tests" }
-$target = if ($Project) { Join-Path $app $Project } else { Join-Path $app "UeBar.sln" }
+$target = if ($Project -and [IO.Path]::IsPathRooted($Project)) { $Project } elseif ($Project) { Join-Path $app $Project } else { Join-Path $app "UeBar.sln" }
 $config = if ($Release -or $Ci) { "Release" } else { "Debug" }
 
 $filters = @()
@@ -28,10 +28,13 @@ if ($Ci -and $Desktop) { $filters += "Category=Desktop" }
 elseif ($Ci) { $filters += "Category!=Desktop&Category!=LocalDesktop&Category!=Manual" }
 elseif ($Desktop) { $filters += "Category=Desktop|Category=LocalDesktop" }
 elseif (-not $Full) { $filters += "Category!=Slow&Category!=Desktop&Category!=LocalDesktop" }
-if ($Filter) { $filters += "($Filter)" }
+if ($Filter) { $filters += $Filter }
 $arguments = @("test", $target, "-c", $config, "--nologo", "-v", "q")
-if ($filters.Count -gt 0) { $arguments += @("--filter", ($filters -join "&")) }
-if ($Detailed) { $arguments += @("--logger", "console;verbosity=normal") }
+# P3-5: every part in brackets – "&" binds stronger than "|", so "-Desktop -Filter x" ran every Desktop test before.
+if ($filters.Count -gt 0) { $arguments += @("--filter", (($filters | ForEach-Object { "($_)" }) -join "&")) }
+# P3-5: always the normal console logger – with "-v q" alone dotnet test prints no reason of a failed test; the loop
+# below keeps only summaries and failed tests (unless -Detailed).
+$arguments += @("--logger", "console;verbosity=normal")
 if ($NoBuild) { $arguments += "--no-build" }
 if ($Trx) { $arguments += @("--logger", "trx;LogFileName=$Trx.trx") }
 
@@ -41,15 +44,25 @@ if (-not $Project) { $env:UEBAR_TEST_UNDER_LOAD = "1" } else { Remove-Item Env:U
 $kind = if ($Ci -and $Desktop) { "CI Desktop" } elseif ($Ci) { "CI" } elseif ($Desktop) { "Desktop" } elseif ($Full) { "full" } else { "fast" }
 Write-Host "Tests ($kind, $config): $(if ($Project) { $Project } else { 'all projects' })" -ForegroundColor Cyan
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$output = & dotnet @arguments 2>&1
+# P3-5: Windows PowerShell 5 turns every stderr line of a program into an error record when it is redirected – with
+# "Stop" the first one ended the script and the details of failed tests were lost. Here only for the dotnet run.
+$ErrorActionPreference = "Continue"
+$output = & dotnet @arguments 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" } }
 $code = $LASTEXITCODE
+$ErrorActionPreference = "Stop"
+$inFailure = $false
 foreach ($line in $output) {
     $text = "$line"
     if ($Detailed) { Write-Host $text; continue }
-    # Summaries, build errors and the details of failed tests – nothing about passed tests.
-    if ($text -match "(Bestanden!|Passed!)") { Write-Host $text.Trim() -ForegroundColor Green }
-    elseif ($text -match "(Fehler!|Failed!)") { Write-Host $text.Trim() -ForegroundColor Red }
-    elseif ($text -match "error [A-Z]+\d+|\[FAIL\]|Fehlermeldung|Error Message|Assert\.|Expected|Actual|Erwartet|Tatsächlich|Stapelverfolgung|Stack Trace|^\s+at |abgebrochen|aborted|crashed|abgestürzt") { Write-Host $text }
+    # Summaries, build errors and failed tests in full (name, message, stack) – nothing about passed tests.
+    if ($text -match '^(Testlauf f\S+r|Test run for) "([^"]+)"') { $inFailure = $false; Write-Host ([IO.Path]::GetFileName($Matches[2])) -ForegroundColor Cyan }
+    elseif ($text -match "(Bestanden!|Passed!|Der Testlauf war erfolgreich|Test Run Successful)") { $inFailure = $false; Write-Host $text.Trim() -ForegroundColor Green }
+    elseif ($text -match "(Fehler!|Failed!|Fehler beim Testlauf|Test Run Failed)") { $inFailure = $false; Write-Host $text.Trim() -ForegroundColor Red }
+    elseif ($text -match "^\s*(Gesamtzahl Tests|Total tests|Bestanden:|Passed:|Nicht bestanden:|Failed:|\S+bersprungen:|Skipped:|Gesamtzeit|Total time)") { $inFailure = $false; Write-Host "  $($text.Trim())" }
+    elseif ($text -match "^\s*(Failed|Fehler|\[xUnit\.net [^\]]*\]\s+.*\[FAIL\])\s") { $inFailure = $true; Write-Host $text -ForegroundColor Red }
+    elseif ($text -match "(Kein Test entspricht|No test matches)") { $inFailure = $false; Write-Host "  No test matches the filter" -ForegroundColor Yellow }
+    elseif ($text -match "^\s*(Passed|Bestanden|Skipped|Übersprungen)\s") { $inFailure = $false }
+    elseif ($inFailure -or $text -match "error [A-Z]+\d+|\[FAIL\]|abgebrochen|aborted|crashed|abgestürzt") { Write-Host $text }
 }
 Write-Host ("Duration: {0:N1} s" -f $clock.Elapsed.TotalSeconds)
 exit $code

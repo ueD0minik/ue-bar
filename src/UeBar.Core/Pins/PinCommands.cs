@@ -49,6 +49,7 @@ public static class PinCommands
         }
 
         PinTools.Register(pins, host);
+        PinTools.RegisterImagePin(pins, host);
     }
 
     internal static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
@@ -63,6 +64,9 @@ public static class PinCommands
     public const string ReadAction = "pins.read";
     public const string UpdateAction = "pins.update";
     public const string CloseAction = "pins.close";
+
+    /// <summary>P3-5: pins an image of the assistant's conversation (by its image ID).</summary>
+    public const string CreateImageAction = "pins.create_image";
 
     /// <summary>"pin Buy milk" → a text pin of the user.</summary>
     public static QuickCommandResult CreateFromCommand(PinManager pins, string text) =>

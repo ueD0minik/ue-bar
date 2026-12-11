@@ -261,4 +261,61 @@
   <data name="ToolLabel_HideFromScreenCapturesOn" xml:space="preserve">
     <value>Hide from screen captures (on)</value>
   </data>
+  <data name="ToolLabel_Wait" xml:space="preserve">
+    <value>Wait a few seconds</value>
+  </data>
+  <data name="ToolLabel_Schedule" xml:space="preserve">
+    <value>Plan actions for later</value>
+  </data>
+  <data name="Agent_HostName" xml:space="preserve">
+    <value>Time and planning</value>
+  </data>
+  <data name="Agent_Wait" xml:space="preserve">
+    <value>⏳ {0} s</value>
+  </data>
+  <data name="Agent_Plan" xml:space="preserve">
+    <value>Plan: {0}</value>
+  </data>
+  <data name="Agent_PlanStep" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="Agent_PlanNow" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="Agent_PlanInSeconds" xml:space="preserve">
+    <value>in {0} s</value>
+  </data>
+  <data name="Agent_PlanInMinutes" xml:space="preserve">
+    <value>in {0} min</value>
+  </data>
+  <data name="Agent_PlanAt" xml:space="preserve">
+    <value>at {0}</value>
+  </data>
+  <data name="Agent_PlanDone" xml:space="preserve">
+    <value>Planned: {0} – in the timer tile, "Stop" cancels</value>
+  </data>
+  <data name="Agent_Scheduled_Title" xml:space="preserve">
+    <value>Planned actions</value>
+  </data>
+  <data name="Agent_Scheduled_Expired" xml:space="preserve">
+    <value>{0} planned action(s) expired when ue Bar was closed: {1}</value>
+  </data>
+  <data name="Agent_Scheduled_Done" xml:space="preserve">
+    <value>{0} – done (planned by {1})</value>
+  </data>
+  <data name="Agent_Scheduled_Failed" xml:space="preserve">
+    <value>{0} – failed (planned by {1}): {2}</value>
+  </data>
+  <data name="Agent_Scheduled_Off" xml:space="preserve">
+    <value>{0} – not done: the tool was switched off meanwhile (planned by {1})</value>
+  </data>
+  <data name="Agent_Scheduled_TooLate" xml:space="preserve">
+    <value>{0} – not done: the PC was asleep at that time (planned by {1})</value>
+  </data>
+  <data name="ToolLabel_PinAnImage" xml:space="preserve">
+    <value>Pin an image</value>
+  </data>
+  <data name="Tool_PinImage" xml:space="preserve">
+    <value>Pin the image {0}</value>
+  </data>
 </root>

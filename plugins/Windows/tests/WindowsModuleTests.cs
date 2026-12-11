@@ -717,6 +717,25 @@ public sealed class BusTests
     private static BusGrant Grant() => new() { Consumer = "consumer", Provider = WindowsModule.ModuleId, Access = BusAccess.All };
 
     [Fact]
+    public async Task The_assistant_can_switch_the_monitors_off()
+    {
+        // P3-5: "… und in 5 Minuten meinen Monitor aus" – a control action without undo (the mouse turns them on again).
+        await using var env = new WinEnv(Grant());
+        var consumer = new Consumer();
+        env.Registry.Register(consumer);
+        await env.StartAsync();
+        Assert.True(await env.Registry.StartModuleAsync(consumer.Id));
+
+        var described = env.Bus.GetDescribedActions().Single(a => a.ActionId == "win.displays_off");
+        Assert.Equal(AgentToolKind.Control, described.Description.Kind);
+        Assert.Null(described.Description.UndoOf);
+        Assert.Equal("Bildschirm ausschalten", described.Description.DescribeCall!(null));
+
+        Assert.True((await consumer.Bus!.InvokeAsync("win.displays_off")).Success);
+        Assert.Equal(1, env.System.DisplaysOff);
+    }
+
+    [Fact]
     public async Task Actions_values_and_events_are_published()
     {
         await using var env = new WinEnv(Grant());

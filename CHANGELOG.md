@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.12.0 – AI assistants with a sense of time, planned actions and their own screenshots
+
+New function; plugin interface **1.11** (SDK package 1.11.0). Old plugins run unchanged.
+
+### New
+- **Wait and plan** (tools of the app itself, shown as "Assistant" under Tools):
+  - **Wait** – a pause of up to 60 s inside an answer ("on, wait 5 s, off"); shown as "⏳ 5 s" in the chat.
+  - **Plan an action** – another allowed tool runs later, after a time or at a clock time (at most 24 h ahead), e.g.
+    "turn the light on and my monitor off in 5 minutes". **One question for the whole plan** with every step and its
+    time; later it runs without asking again. Every planned action is a timer of the Timer plugin ("Monitor off
+    (Claude)", time left, **Stop** on the timer tile = cancelled). It also runs when the chat is closed; at most 10 at
+    the same time. Afterwards a short notification ("… – done (planned by Claude)"), errors likewise. Nothing is
+    saved: planned actions expire when ue Bar ends, and the next start says so once.
+  - The rules stay: "never allowed" stays never allowed, a switched-off tool does not run when its time comes, and with
+    content of others in the conversation the plan always asks – also when always allowed.
+- **Screenshots by the assistant without picking:** a monitor (the one with the mouse, or by number or name), the active
+  window, a window by part of its title, or a region. ue Bar's own windows are never on the picture (they are left out
+  for that moment; "Hide from screen captures" keeps working). Reading, but it **asks by default** ("always allow" can be
+  chosen). The picture shows as a small preview in the chat step.
+- **Image IDs:** every image of a conversation (screenshots of tools and images you attached) gets an ID like `img1`,
+  only in memory and only for this conversation. Tools with an image: **pin it**, **copy** it, **save** it to your
+  screenshot folder (only when you ask to save), **read its text** (Windows OCR).
+- **Windows:** tool "Switch the monitors off" (control; the mouse turns them on again).
+- **Home Assistant without an administrator token:** the assistant uses the devices on your tiles instead of the Assist
+  list; the Tools page says so.
+- **Timer:** timers of planned actions are never saved and make no sound; new bus event `timer.removed { id }`,
+  `timer.finished` now has the `id`.
+
+### Plugin interface 1.11 (additions only)
+- `IScreenCapture` (`ScreenCaptureRequest`, `ScreenCaptureResult`, `ScreenCaptureMode`) – a screenshot without the
+  picking overlay through the module context.
+- `IAgentToolNote` – a plugin's note on the Tools page.
+- `AgentParameterType.Image` – the assistant gives an image ID, the plugin receives the PNG (base64).
+- `BusActionDescription.AskByDefault` – a reading action that asks by default.
+- The id `assistant` is reserved for the app.
+
+### Fixed
+- **Hang reports after waking up:** with the display off (Modern Standby) or just after waking, Windows hands the app no
+  messages for a few seconds – the watchdog took that for a hang and wrote a dump (the stacks show the UI thread idle,
+  no ue Bar code on it). It now pauses while the display is off and waits 15 s after it comes on or the PC wakes up.
+- `build/test.ps1`: under Windows PowerShell 5 failed tests are shown in full again; `-Desktop -Filter` runs only the
+  matching tests; "no test matches the filter" is shown.
+- A Home Assistant test that read its event list too early under load.
+
 ## 1.11.0 – Tools for AI assistants: Claude may read and control ue Bar – with your OK
 
 New function; plugin interface **1.10** (SDK package 1.10.0). Old plugins run unchanged.

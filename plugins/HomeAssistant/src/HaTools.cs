@@ -13,7 +13,7 @@ namespace UeBar.Modules.HomeAssistant;
 /// only through a fixed set of usual services per domain – never a free service call (that could send notifications or
 /// change anything). Errors come back understandable ("not found", "not reachable").
 /// </summary>
-internal sealed class HaTools(HaClient client, TimeProvider time)
+internal sealed class HaTools(HaClient client, TimeProvider time, Func<IReadOnlySet<string>>? tileEntities = null)
 {
     public const string DevicesAction = "ha.devices";
     public const string ControlAction = "ha.control";
@@ -35,6 +35,22 @@ internal sealed class HaTools(HaClient client, TimeProvider time)
 
     private readonly Lock _lock = new();
     private (DateTimeOffset At, HashSet<string> Ids)? _exposed;
+    private DateTimeOffset? _notAdminAt;
+
+    /// <summary>
+    /// P3-5: the token is no administrator – Home Assistant does not say what is exposed to Assist; the assistant then sees
+    /// the devices on the user's own tiles instead (the settings page "Tools" says so).
+    /// </summary>
+    public bool UsesTileFallback
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _notAdminAt is not null;
+            }
+        }
+    }
 
     public void Register(IModuleBus bus)
     {
@@ -151,8 +167,13 @@ internal sealed class HaTools(HaClient client, TimeProvider time)
             }
         }
 
-        return new JsonObject { ["devices"] = list, ["note"] = list.Count == 0 ? "No exposed device matches. Only devices exposed to Assist in Home Assistant are visible." : null };
+        var note = UsesTileFallback
+            ? "Home Assistant's token is no administrator, so only the devices on the user's ue Bar tiles are visible (not the Assist list)."
+            : list.Count == 0 ? "No exposed device matches. Only devices exposed to Assist in Home Assistant are visible." : null;
+        return new JsonObject { ["devices"] = list, ["note"] = note };
     }
+
+    private HashSet<string> TileEntities() => new(tileEntities?.Invoke() ?? new HashSet<string>(), StringComparer.Ordinal);
 
     /// <summary>The entities exposed to Assist ("conversation"), kept for a minute.</summary>
     internal async Task<HashSet<string>> ExposedAsync(CancellationToken ct)
@@ -163,6 +184,12 @@ internal sealed class HaTools(HaClient client, TimeProvider time)
             {
                 return cached.Ids;
             }
+
+            // No administrator: asked again once a minute (the token may have changed), meanwhile the tiles.
+            if (_notAdminAt is { } at && time.GetUtcNow() - at < ExposedCacheTime)
+            {
+                return TileEntities();
+            }
         }
 
         if (!client.IsConnected)
@@ -171,11 +198,27 @@ internal sealed class HaTools(HaClient client, TimeProvider time)
         }
 
         var result = await client.SendCommandAsync(new JsonObject { ["type"] = "homeassistant/expose_entity/list" }, ct).ConfigureAwait(false);
+        if (!result.Success && result.ErrorCode == "unauthorized" && tileEntities is not null)
+        {
+            lock (_lock)
+            {
+                _notAdminAt = time.GetUtcNow();
+                _exposed = null;
+            }
+
+            return TileEntities();
+        }
+
         if (!result.Success)
         {
             throw new InvalidOperationException(result.ErrorCode == "unauthorized"
                 ? "Home Assistant only tells administrators which devices are exposed to Assist – the user of ue Bar's token is no administrator."
                 : Reason(result));
+        }
+
+        lock (_lock)
+        {
+            _notAdminAt = null;
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -213,7 +256,9 @@ internal sealed class HaTools(HaClient client, TimeProvider time)
         var exposed = await ExposedAsync(ct).ConfigureAwait(false);
         if (!exposed.Contains(entity))
         {
-            throw new ArgumentException("Device not found, or not exposed to Assist in Home Assistant.");
+            throw new ArgumentException(UsesTileFallback
+                ? "Device not found, or not on one of the user's tiles (the token is no administrator, so only tile devices can be used)."
+                : "Device not found, or not exposed to Assist in Home Assistant.");
         }
 
         var value = Number(call.Arguments?["value"]);

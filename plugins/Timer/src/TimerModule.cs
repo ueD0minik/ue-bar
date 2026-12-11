@@ -178,13 +178,23 @@ public sealed partial class TimerModule :
     internal T Change<T>(Func<TimerEngine, T> action)
     {
         T result;
+        List<string> removed;
         lock (_lock)
         {
+            var before = _engine.Timers.Select(t => t.Id).ToList();
             result = action(_engine);
+            removed = [.. before.Except(_engine.Timers.Select(t => t.Id))];
         }
 
         Save();
         Wake();
+
+        // P3-5: a timer stopped by the user (tile, command, bus) – a scheduled action of an assistant is cancelled with it.
+        foreach (var id in removed)
+        {
+            _context?.Bus.RaiseEvent("timer.removed", new JsonObject { ["id"] = id });
+        }
+
         return result;
     }
 
@@ -270,7 +280,17 @@ public sealed partial class TimerModule :
             string json;
             lock (_lock)
             {
-                json = JsonSerializer.Serialize(_engine, Json);
+                // P3-5: timers of scheduled actions are never saved – after a restart their action is gone too.
+                var all = _engine.Timers;
+                _engine.Timers = [.. all.Where(t => !t.Transient)];
+                try
+                {
+                    json = JsonSerializer.Serialize(_engine, Json);
+                }
+                finally
+                {
+                    _engine.Timers = all;
+                }
             }
 
             var tmp = _stateFile + ".tmp";
@@ -388,9 +408,14 @@ public sealed partial class TimerModule :
             switch (e)
             {
                 case TimerFinished finished:
-                    NotifyFinished(finished);
+                    if (!finished.Timer.Quiet)
+                    {
+                        NotifyFinished(finished);
+                    }
+
                     _context?.Bus.RaiseEvent("timer.finished", new JsonObject
                     {
+                        ["id"] = finished.Timer.Id,
                         ["name"] = finished.Timer.Name,
                         ["seconds"] = finished.Timer.Duration.TotalSeconds,
                         ["at"] = finished.At,

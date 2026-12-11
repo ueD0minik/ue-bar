@@ -102,6 +102,30 @@ public sealed class ModuleBus
         };
     }
 
+    /// <summary>Subscriber ID of the core itself (<see cref="SubscribeEventAsHost"/>) – never a module ID (modules have no "#").</summary>
+    internal const string HostSubscriber = "#host";
+
+    /// <summary>
+    /// P3-5: the core itself listens to an event of a module (the scheduled actions of an assistant listen to the Timer
+    /// plugin) – no bus grant involved. The handler runs outside the sender's call; an exception is logged.
+    /// </summary>
+    public BusSubscription SubscribeEventAsHost(string eventId, Action<BusEvent> handler)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        lock (_lock)
+        {
+            var sub = new Subscription<BusEvent>(HostSubscriber, eventId, handler);
+            _eventSubscriptions.Add(sub);
+            return new BusSubscription(BusResult.Ok(), () =>
+            {
+                lock (_lock)
+                {
+                    _eventSubscriptions.Remove(sub);
+                }
+            });
+        }
+    }
+
     /// <summary>Removes all publications and subscriptions of a module (when it stops).</summary>
     public void RemoveModule(string moduleId)
     {
@@ -198,12 +222,18 @@ public sealed class ModuleBus
         var timestamp = _time.GetUtcNow();
         foreach (var sub in targets)
         {
+            var evt = new BusEvent(owner, eventId, payload?.DeepClone(), timestamp);
+            if (sub.SubscriberId == HostSubscriber)
+            {
+                DispatchToHost(sub, evt, eventId);
+                continue;
+            }
+
             if (!Allowed(sub.SubscriberId, owner, BusAccess.Events) || !IsModuleAvailable(sub.SubscriberId))
             {
                 continue;
             }
 
-            var evt = new BusEvent(owner, eventId, payload?.DeepClone(), timestamp);
             Dispatch(sub, evt, $"Bus event {eventId}");
         }
 
@@ -392,6 +422,19 @@ public sealed class ModuleBus
             return Task.CompletedTask;
         });
     }
+
+    private void DispatchToHost(Subscription<BusEvent> sub, BusEvent payload, string eventId) =>
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                sub.Handler(payload);
+            }
+            catch (Exception ex)
+            {
+                _log.Error(null, $"Bus event {eventId}: the core's handler failed", ex);
+            }
+        });
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 

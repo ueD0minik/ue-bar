@@ -90,13 +90,19 @@ The plugin publishes itself (others may use them only with permission):
 |---|---|---|
 | Action | `timer.start` | `{ "minutes" \| "seconds" \| "duration": "1:30", "name"? }` → `{ "id" }` |
 | Action | `pomodoro.start` / `pomodoro.stop` | start (or resume) / stop Pomodoro |
-| Event | `timer.finished` | `{ name, seconds, at }` |
+| Event | `timer.finished` | `{ id, name, seconds, at }` (`id` since 1.12.0) |
+| Event | `timer.removed` | `{ id }` – a timer was stopped or removed before it ran out (1.12.0) |
 | Event | `pomodoro.phase_changed` | `{ phase: work/short_break/long_break/idle, round, completedToday }` |
 
 ## Tools for AI assistants (ue Bar 1.11.0)
 
 An assistant plugin (e.g. Claude) may **read** the running timers and **start** or **stop** one (asks first; a started
 timer can be undone). Settings → the assistant's plugin → Tools.
+
+**Planned actions (ue Bar 1.12.0):** when the assistant plans something for later ("in 5 minutes my monitor off"), it
+shows here as a timer named like "Monitor off (Claude)" with the time left. **Stop** on the timer tile cancels the
+action. These timers make no sound of their own (ue Bar reports what the action did) and are never saved – they are gone
+after closing ue Bar.
 
 ## Resources
 

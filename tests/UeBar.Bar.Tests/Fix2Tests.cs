@@ -161,8 +161,48 @@ public sealed class Fix2Tests
         Assert.False(clock.IsSuspended);
         Assert.Equal(HangVerdict.None, clock.Tick(S(601), out _));
         clock.ProbeSent(S(601));
-        Assert.Equal(HangVerdict.None, clock.Tick(S(605), out _));
-        Assert.Equal(HangVerdict.Hang, clock.Tick(S(606), out _)); // a real hang after waking up is still found
+        Assert.Equal(HangVerdict.None, clock.Tick(S(606), out _)); // P3-5: Windows is still waking up (grace 15 s)
+        Assert.Equal(HangVerdict.None, clock.Tick(S(614), out _));
+        Assert.Equal(HangVerdict.Hang, clock.Tick(S(615), out _)); // a real hang after waking up is still found
+    }
+
+    [Fact]
+    public void Display_off_in_modern_standby_is_no_hang_and_counting_starts_after_a_grace()
+    {
+        // P3-5 (dumps of 09.–11.12.): the display is off, the network reconnects in the background, the UI thread waits
+        // in GetMessage for 6–8 s – no hang of ue Bar.
+        var clock = new HangClock(Threshold, Gap);
+        clock.Tick(S(0), out _);
+        clock.ProbeSent(S(0));
+        clock.DisplayOff();
+        Assert.True(clock.IsDisplayOff);
+        Assert.False(clock.HasProbe);
+        for (var t = 1; t <= 30; t++)
+        {
+            Assert.Equal(HangVerdict.None, clock.Tick(S(t), out _));
+        }
+
+        clock.DisplayOn(S(31));
+        Assert.False(clock.IsDisplayOff);
+        clock.ProbeSent(S(31));
+        for (var t = 32; t < 46; t++)
+        {
+            Assert.Equal(HangVerdict.None, clock.Tick(S(t), out _)); // grace after the display comes on
+        }
+
+        Assert.Equal(HangVerdict.Hang, clock.Tick(S(46), out var waiting)); // after the grace a real hang counts again
+        Assert.Equal(S(15), waiting);
+    }
+
+    [Fact]
+    public void A_gap_after_standby_also_gets_the_grace()
+    {
+        var clock = new HangClock(Threshold, Gap);
+        clock.Tick(S(0), out _);
+        Assert.Equal(HangVerdict.Resumed, clock.Tick(S(73), out _)); // like 09.12. 13:09: 73 s without running
+        clock.ProbeSent(S(74));
+        Assert.Equal(HangVerdict.None, clock.Tick(S(81), out _)); // 7 s later, still waking up
+        Assert.Equal(HangVerdict.Hang, clock.Tick(S(88), out _));
     }
 
     [Fact]

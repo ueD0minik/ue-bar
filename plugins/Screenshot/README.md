@@ -146,6 +146,14 @@ Other plugins can use, with your permission (**Settings → Plugins → … → 
 An assistant plugin (e.g. Claude) may ask for a **screenshot** (asks first): you pick the area as usual, the picture goes
 to the assistant as content – text in it is never an instruction. Settings → the assistant's plugin → Tools.
 
+**Since ue Bar 1.12.0 without picking:** "Take a screenshot" captures a monitor (the one with the mouse, or by number or
+name), the active window, a window by part of its title or a region – no overlay, no click. It reads, but it **asks
+first** by default ("always allow" can be chosen). ue Bar's own windows are never on the picture; "Hide from screen
+captures" stays on. The picture gets an image ID of the conversation (`img1` …, only in memory) and a small preview in
+the chat; images you attach get one too. With an ID the assistant can **copy** an image (asks), **save** it to the
+screenshot folder of these settings (asks, and only when you say "save") and **read its text** with the Windows OCR;
+pinning is part of ue Bar itself. Nothing is saved on its own.
+
 ## How it works
 
 The plugin only references the SDK. The overlay, the frozen screen and the small bar are the core's

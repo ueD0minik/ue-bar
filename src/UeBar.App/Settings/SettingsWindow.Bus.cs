@@ -114,6 +114,7 @@ internal sealed partial class SettingsWindow
         // Parts of the app that publish on the bus themselves (P2-5 pins, P2-7 privacy).
         UeBar.Core.Pins.PinManager.HostId => Loc.Get("Pins_PanelName"),
         UeBar.Core.Privacy.CapturePrivacyCommands.HostId => Loc.Get("Privacy_Name"),
+        UeBar.Core.Agent.AgentToolService.HostId => UeBar.Core.Localization.CoreText.T["Agent_HostName"], // P3-5: wait, plan
         _ => moduleId,
     };
 }

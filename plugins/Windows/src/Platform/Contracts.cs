@@ -193,6 +193,9 @@ internal interface ISystemPlatform : IDisposable
     int? GetBrightness();
 
     void SetBrightness(int percent);
+
+    /// <summary>P3-5: switches every monitor off (energy saving); the next mouse move or key turns them on again.</summary>
+    void TurnDisplaysOff();
 }
 
 internal enum SleepResult

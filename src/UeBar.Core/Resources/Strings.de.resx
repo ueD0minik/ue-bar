@@ -261,4 +261,61 @@
   <data name="ToolLabel_HideFromScreenCapturesOn" xml:space="preserve">
     <value>Aufnahmeschutz einschalten</value>
   </data>
+  <data name="ToolLabel_Wait" xml:space="preserve">
+    <value>Ein paar Sekunden warten</value>
+  </data>
+  <data name="ToolLabel_Schedule" xml:space="preserve">
+    <value>Aktionen für später planen</value>
+  </data>
+  <data name="Agent_HostName" xml:space="preserve">
+    <value>Zeit und Planung</value>
+  </data>
+  <data name="Agent_Wait" xml:space="preserve">
+    <value>⏳ {0} s</value>
+  </data>
+  <data name="Agent_Plan" xml:space="preserve">
+    <value>Plan: {0}</value>
+  </data>
+  <data name="Agent_PlanStep" xml:space="preserve">
+    <value>{0} – {1}</value>
+  </data>
+  <data name="Agent_PlanNow" xml:space="preserve">
+    <value>jetzt</value>
+  </data>
+  <data name="Agent_PlanInSeconds" xml:space="preserve">
+    <value>in {0} s</value>
+  </data>
+  <data name="Agent_PlanInMinutes" xml:space="preserve">
+    <value>in {0} min</value>
+  </data>
+  <data name="Agent_PlanAt" xml:space="preserve">
+    <value>um {0}</value>
+  </data>
+  <data name="Agent_PlanDone" xml:space="preserve">
+    <value>Geplant: {0} – steht in der Timer-Kachel, „Stopp“ bricht ab</value>
+  </data>
+  <data name="Agent_Scheduled_Title" xml:space="preserve">
+    <value>Geplante Aktionen</value>
+  </data>
+  <data name="Agent_Scheduled_Expired" xml:space="preserve">
+    <value>{0} geplante Aktion(en) sind beim Beenden der ue Bar verfallen: {1}</value>
+  </data>
+  <data name="Agent_Scheduled_Done" xml:space="preserve">
+    <value>{0} – erledigt (von {1} geplant)</value>
+  </data>
+  <data name="Agent_Scheduled_Failed" xml:space="preserve">
+    <value>{0} – fehlgeschlagen (von {1} geplant): {2}</value>
+  </data>
+  <data name="Agent_Scheduled_Off" xml:space="preserve">
+    <value>{0} – nicht ausgeführt: das Werkzeug wurde inzwischen ausgeschaltet (von {1} geplant)</value>
+  </data>
+  <data name="Agent_Scheduled_TooLate" xml:space="preserve">
+    <value>{0} – nicht ausgeführt: der PC war zu der Zeit im Standby (von {1} geplant)</value>
+  </data>
+  <data name="ToolLabel_PinAnImage" xml:space="preserve">
+    <value>Bild anpinnen</value>
+  </data>
+  <data name="Tool_PinImage" xml:space="preserve">
+    <value>Bild {0} anpinnen</value>
+  </data>
 </root>

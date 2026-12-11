@@ -138,6 +138,9 @@ internal sealed class BarController : IDisposable
     /// <summary>The mouse/Ctrl state over a watched area changed (UI thread).</summary>
     public event Action<PointerChange>? WatchedPointerChanged;
 
+    /// <summary>P3-5: the display went off (true) or on again (false) – for the UI watchdog.</summary>
+    public event Action<bool>? DisplayOffChanged;
+
     public bool IsWatchingAreas => _poller.Watch.IsActive;
 
     private sealed class CaptureHide(BarController owner) : ICaptureHideTarget
@@ -783,8 +786,14 @@ internal sealed class BarController : IDisposable
                 var setting = Marshal.PtrToStructure<Win32.POWERBROADCAST_SETTING>(lParam);
                 if (setting.PowerSetting == Win32.GUID_CONSOLE_DISPLAY_STATE)
                 {
-                    _displayOff = setting.Data == 0; // 0 = off, 1 = on, 2 = dimmed
+                    var off = setting.Data == 0; // 0 = off, 1 = on, 2 = dimmed
+                    var changed = off != _displayOff;
+                    _displayOff = off;
                     UpdatePollerPause();
+                    if (changed)
+                    {
+                        DisplayOffChanged?.Invoke(off);
+                    }
                 }
 
                 break;

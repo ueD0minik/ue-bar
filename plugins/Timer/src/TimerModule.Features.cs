@@ -95,7 +95,8 @@ public sealed partial class TimerModule
 
     private void PublishOnBus(IModuleBus bus)
     {
-        bus.PublishEvent("timer.finished", "A timer ran out: { name, seconds, at }");
+        bus.PublishEvent("timer.finished", "A timer ran out: { id, name, seconds, at }");
+        bus.PublishEvent("timer.removed", "A timer was stopped or removed before it ran out: { id }");
         bus.PublishEvent("pomodoro.phase_changed", "Pomodoro phase changed: { phase: work/short_break/long_break/idle, round, completedToday }");
         bus.PublishDescribedAction("timer.start", (call, _) =>
         {
@@ -110,7 +111,18 @@ public sealed partial class TimerModule
             }
 
             var name = args?["name"]?.GetValueKind() == JsonValueKind.String ? args["name"]!.GetValue<string>() : null;
-            var timer = Change(e => e.Start(duration, name, Now));
+
+            // P3-5: "transient" and "quiet" are for the core's scheduled actions only – the tool schema of an assistant
+            // does not offer them (the core refuses unknown parameters).
+            var transient = args?["transient"]?.GetValueKind() == JsonValueKind.True;
+            var quiet = args?["quiet"]?.GetValueKind() == JsonValueKind.True;
+            var timer = Change(e =>
+            {
+                var t = e.Start(duration, name, Now);
+                t.Transient = transient;
+                t.Quiet = quiet;
+                return t;
+            });
             return Task.FromResult<JsonNode?>(new JsonObject { ["id"] = timer.Id });
         }, new BusActionDescription("Start a countdown timer. Give minutes or seconds; name is optional.", AgentToolKind.Control)
         {

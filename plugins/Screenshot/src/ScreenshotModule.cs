@@ -15,7 +15,7 @@ namespace UeBar.Modules.Screenshot;
 /// recognize text (Windows OCR, offline) – asked in a small bar or set as the default. Images stay on this
 /// PC: the bus event <c>screenshot.taken</c> carries only metadata.
 /// </summary>
-public sealed class ScreenshotModule :
+public sealed partial class ScreenshotModule :
     IModule,
     ILiveModuleSettings,
     IHotkeyHandler,
@@ -122,6 +122,7 @@ public sealed class ScreenshotModule :
             Parameters = [new("mode", AgentParameterType.String, "region (default), window or screen") { AllowedValues = ["region", "window", "screen"] }],
             DescribeCall = _ => T["Tool_Screenshot"],
         });
+        PublishAssistantTools(context.Bus);
         SetStatus(context is IScreenAreaPicker ? ModuleStatus.Connected : new ModuleStatus(ModuleState.Error, T["Shot_NotAvailable"]));
         return Task.CompletedTask;
     }

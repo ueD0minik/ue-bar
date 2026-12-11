@@ -33,7 +33,8 @@ public sealed class HomeAssistantModule :
     IAssistProvider,
     IAssistConversationProvider,
     INowPlayingSource,
-    IQuickCommandProvider
+    IQuickCommandProvider,
+    IAgentToolNote
 {
     public const string ModuleId = "homeassistant";
 
@@ -46,6 +47,10 @@ public sealed class HomeAssistantModule :
     private readonly HaSlotAssistant _slots;
     private readonly HaLayoutStore _layoutStore;
     private readonly HaMobileApp _mobileApp;
+    private HaTools? _tools;
+
+    /// <inheritdoc/>
+    public string? AgentToolNote => _client.IsAdmin == false || _tools?.UsesTileFallback == true ? HaText.T["Tools_NonAdminNote"] : null;
     private readonly HaAssist _assist;
     private IReadOnlySet<string> _layoutEntities = new HashSet<string>();
     private IReadOnlyList<string> _layoutPlayers = [];
@@ -118,7 +123,9 @@ public sealed class HomeAssistantModule :
         var bus = context.Bus;
         bus.PublishAction(BusCallService, OnBusCallServiceAsync, "Call a Home Assistant service: { domain, service, data?, target? }");
         bus.PublishEvent(BusStateChanged, "State of a subscribed entity changed");
-        new HaTools(_client, _client.Options.Time).Register(bus); // P3-4: tools for assistants (only entities exposed to Assist)
+        // P3-4: tools for assistants (only entities exposed to Assist); P3-5: without an admin token the devices on the tiles.
+        _tools = new HaTools(_client, _client.Options.Time, () => _layoutEntities);
+        _tools.Register(bus);
         bus.PublishValue(BusConnection, ConnectionValue(), "Connection state to Home Assistant");
 
         if (context is IUiLanguageInfo language)

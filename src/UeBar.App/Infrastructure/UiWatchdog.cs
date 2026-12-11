@@ -90,6 +90,29 @@ internal sealed class UiWatchdog : IDisposable
         }
     }
 
+    /// <summary>P3-5: display off (Modern Standby) – no hang is counted; on again – counting after a short grace.</summary>
+    public void SetDisplayOff(bool off)
+    {
+        lock (_lock)
+        {
+            if (off == _clock.IsDisplayOff)
+            {
+                return;
+            }
+
+            if (off)
+            {
+                _clock.DisplayOff();
+            }
+            else
+            {
+                _clock.DisplayOn(Now);
+            }
+        }
+
+        _log.Info(null, $"UI watchdog: display {(off ? "off – paused" : "on – counting again")}");
+    }
+
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         lock (_lock)
@@ -124,7 +147,7 @@ internal sealed class UiWatchdog : IDisposable
                 lock (_lock)
                 {
                     verdict = _clock.Tick(Now, out waiting);
-                    if (!_clock.HasProbe && !_clock.IsSuspended)
+                    if (!_clock.HasProbe && !_clock.IsSuspended && !_clock.IsDisplayOff)
                     {
                         _clock.ProbeSent(Now);
                         send = true;

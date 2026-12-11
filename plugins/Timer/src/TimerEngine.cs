@@ -20,6 +20,14 @@ internal sealed class CountdownTimer
 
     public TimeSpan PausedRemaining { get; set; }
 
+    /// <summary>P3-5: started by the core for a scheduled action of an assistant – never saved, gone after a restart.</summary>
+    [JsonIgnore]
+    public bool Transient { get; set; }
+
+    /// <summary>P3-5: no notification and no sound when it runs out (the core reports what the scheduled action did).</summary>
+    [JsonIgnore]
+    public bool Quiet { get; set; }
+
     [JsonIgnore]
     public bool IsRunning => EndsAt is not null;
 

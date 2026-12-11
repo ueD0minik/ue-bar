@@ -81,6 +81,9 @@ public sealed class AppPaths
     /// <summary>Plugins the user added (one folder per plugin, SPEC 4.4).</summary>
     public string Plugins => Path.Combine(Root, "plugins");
 
+    /// <summary>P3-5: titles and times of an assistant's planned actions – read once at the next start ("expired").</summary>
+    public string PlannedActionsFile => Path.Combine(Root, "planned-actions.json");
+
     /// <summary>Which plugins the user allowed or refused.</summary>
     public string PluginTrustFile => Path.Combine(Root, "plugin-trust.json");
 }

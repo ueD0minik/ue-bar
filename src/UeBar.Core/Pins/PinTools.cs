@@ -60,6 +60,39 @@ internal static class PinTools
         });
     }
 
+    /// <summary>P3-5: an image of the conversation (a screenshot of a tool, an attached image) as a pin.</summary>
+    public static void RegisterImagePin(PinManager pins, IModuleBus bus) =>
+        bus.PublishDescribedAction(PinCommands.CreateImageAction, (call, _) => Task.FromResult(CreateImage(pins, call)), new BusActionDescription(
+            "Pin an image of this conversation on the screen (a screenshot or an image the user attached). Returns the pin id.", AgentToolKind.Control)
+        {
+            Label = CoreText.T.Get("ToolLabel_PinAnImage", System.Globalization.CultureInfo.InvariantCulture),
+            LabelDe = CoreText.T.Get("ToolLabel_PinAnImage", System.Globalization.CultureInfo.GetCultureInfo("de")),
+            Parameters =
+            [
+                new("image", AgentParameterType.Image, "The image to pin") { Required = true },
+                new("title", AgentParameterType.String, "Optional short title") { MaxLength = 80 },
+            ],
+            DescribeCall = args => CoreText.T.Format("Tool_PinImage", PinCommands.Str(args?["image"]) ?? "?"),
+            UndoOf = (_, result) => PinCommands.Str(result?["id"]) is { Length: > 0 } id ? new BusUndo(PinCommands.CloseAction, new JsonObject { ["id"] = id }) : null,
+        });
+
+    private static JsonNode? CreateImage(PinManager pins, BusCall call)
+    {
+        byte[] data;
+        try
+        {
+            data = Convert.FromBase64String(PinCommands.Str(call.Arguments?["image"]) ?? "");
+        }
+        catch (FormatException)
+        {
+            throw new ArgumentException("The image could not be read");
+        }
+
+        var id = pins.CreateImage(data, PinCommands.Str(call.Arguments?["title"]), owner: PinManager.HostId)
+            ?? throw new InvalidOperationException("The image could not be pinned (not an image, or too large)");
+        return new JsonObject { ["id"] = id };
+    }
+
     private static string TitleOf(PinManager pins, JsonNode? args) =>
         PinCommands.Str(args?["id"]) is { } id && pins.Find(id) is { } pin ? PinCommands.Short(pin.Title) : "?";
 

@@ -403,6 +403,85 @@ public sealed class BusTests
     }
 
     [Fact]
+    public async Task Timers_of_planned_actions_are_quiet_not_saved_and_report_their_id()
+    {
+        // P3-5: the core starts a timer for an action an assistant planned ("transient", "quiet"); it runs the action itself.
+        await using var env = new TimerEnv();
+        var consumer = new ConsumerPlugin();
+        env.Registry.Register(consumer);
+        env.Grant("consumer", TimerModule.ModuleId, BusAccess.All);
+        await env.StartAsync();
+        Assert.True(await env.Registry.StartModuleAsync(consumer.Id));
+        var events = new List<BusEvent>();
+        void Add(BusEvent e)
+        {
+            lock (events)
+            {
+                events.Add(e);
+            }
+        }
+
+        using var finished = consumer.Bus!.SubscribeEvent("timer.finished", Add);
+        using var removed = consumer.Bus.SubscribeEvent("timer.removed", Add);
+
+        var planned = await consumer.Bus.InvokeAsync("timer.start", new JsonObject { ["seconds"] = 60, ["name"] = "Licht aus (Claude)", ["transient"] = true, ["quiet"] = true });
+        var normal = await consumer.Bus.InvokeAsync("timer.start", new JsonObject { ["seconds"] = 600, ["name"] = "Tee" });
+        var plannedId = planned.Value!["id"]!.GetValue<string>();
+        var normalId = normal.Value!["id"]!.GetValue<string>();
+
+        // Saved state: only the normal timer.
+        var saved = await File.ReadAllTextAsync(Directory.GetFiles(env.DataDirectory, "timers.json", SearchOption.AllDirectories).Single());
+        Assert.DoesNotContain("Licht aus", saved, StringComparison.Ordinal);
+        Assert.Contains("Tee", saved, StringComparison.Ordinal);
+
+        await env.AdvanceAsync(TimeSpan.FromSeconds(60));
+        Assert.True(await Wait.UntilAsync(() =>
+        {
+            lock (events)
+            {
+                return events.Count == 1;
+            }
+        }));
+        Assert.Equal(("timer.finished", plannedId), (events[0].EventId, events[0].Payload!["id"]!.GetValue<string>()));
+        await Task.Delay(100);
+        Assert.Empty(env.Notifications); // quiet: no notification, no sound – the core reports what the action did
+
+        // The user stops the other timer: "timer.removed" with its id.
+        Assert.True((await consumer.Bus.InvokeAsync("timer.stop", new JsonObject { ["id"] = normalId })).Success);
+        Assert.True(await Wait.UntilAsync(() =>
+        {
+            lock (events)
+            {
+                return events.Count == 2;
+            }
+        }));
+        Assert.Equal(("timer.removed", normalId), (events[1].EventId, events[1].Payload!["id"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task A_planned_timer_is_gone_after_a_restart()
+    {
+        await using var env = await new TimerEnv().StartAsync();
+        await env.Module.ExecuteQuickCommandAsync("t", "10 Long", default);
+        env.Module.Change(e =>
+        {
+            var t = e.Start(TimeSpan.FromMinutes(3), "Monitor aus (Claude)", env.Time.GetUtcNow());
+            t.Transient = true;
+            t.Quiet = true;
+            return t;
+        });
+        Assert.Equal(2, env.Module.With(e => e.Timers.Count));
+
+        await env.Registry.StopModuleAsync(TimerModule.ModuleId); // "ue Bar closed"
+        Assert.True(await env.Registry.StartModuleAsync(TimerModule.ModuleId));
+
+        Assert.Equal(["Long"], env.Module.With(e => e.Timers.Select(t => t.Name).ToList()));
+        env.Time.Advance(TimeSpan.FromMinutes(5));
+        await Task.Delay(100);
+        Assert.Empty(env.Notifications);
+    }
+
+    [Fact]
     public async Task Pomodoro_runs_the_chosen_action_only_while_it_is_permitted()
     {
         await using var env = new TimerEnv();

@@ -110,7 +110,8 @@ The plugin publishes (other plugins may use them only with permission):
 An assistant plugin (e.g. Claude) may use: **read** the PC state (battery, CPU/RAM/disk, Wi-Fi, Bluetooth, volume,
 brightness), Bluetooth devices with battery and the current media (its title counts as content, not as an instruction);
 **control** (asks first) volume and mute, media play/pause/next/previous, Wi-Fi and Bluetooth on/off, brightness – each
-with **Undo**. Settings → the assistant's plugin → Tools.
+with **Undo**; since ue Bar 1.12.0 also **switch the monitors off** (no undo – moving the mouse turns them on again),
+e.g. as a planned action "in 5 minutes my monitor off". Settings → the assistant's plugin → Tools.
 
 ## Notes
 

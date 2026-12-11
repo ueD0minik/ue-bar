@@ -116,6 +116,9 @@ public sealed record ChatToolStep(string Id, string Title, int AfterTurn)
     /// step proposed after the finished turns.
     /// </summary>
     public bool DuringTurn { get; init; }
+
+    /// <summary>P3-5: a small preview of the step's picture (a screenshot of a tool).</summary>
+    public byte[]? Image { get; init; }
 }
 
 /// <summary>
@@ -135,6 +138,10 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
     private readonly Dictionary<string, TaskCompletionSource<AgentToolDecision>> _decisions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Func<CancellationToken, Task<bool>>> _undos = new(StringComparer.Ordinal);
     private bool _toolContent;
+
+    // P3-5: the images of the conversation with their IDs (img1 …) – the user's attachments and pictures of tools.
+    private readonly List<AgentChatImage> _images = [];
+    private readonly HashSet<byte[]> _registered = new(ReferenceEqualityComparer.Instance);
     private readonly StringBuilder _answer = new();
     private CancellationTokenSource? _running;
     private int _turnNumber;
@@ -622,6 +629,72 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
         }
     }
 
+    /// <inheritdoc cref="IAgentToolChat.Images"/>
+    public IReadOnlyList<AgentChatImage> Images
+    {
+        get
+        {
+            lock (_lock)
+            {
+                RegisterUserImagesLocked();
+                return [.. _images];
+            }
+        }
+    }
+
+    string IAgentToolChat.RegisterImage(byte[] png, string origin)
+    {
+        lock (_lock)
+        {
+            RegisterUserImagesLocked(); // the user's images keep the lower numbers
+            return AddImageLocked(png, origin);
+        }
+    }
+
+    void IAgentToolChat.SetStepImage(string stepId, byte[] png)
+    {
+        lock (_lock)
+        {
+            SetStepLocked(stepId, s => s with { Image = png });
+        }
+
+        Raise();
+    }
+
+    /// <summary>The images the user attached, in the order of the messages – each gets its ID the first time.</summary>
+    private void RegisterUserImagesLocked()
+    {
+        foreach (var image in Content.AllImages)
+        {
+            AddImageLocked(image, "attached by the user (message 1)");
+        }
+
+        for (var i = 1; i < _turns.Count; i++)
+        {
+            foreach (var image in _turns[i].Attachments?.AllImages ?? [])
+            {
+                AddImageLocked(image, $"attached by the user (message {i + 1})");
+            }
+        }
+
+        foreach (var image in _lastAttachments?.AllImages ?? [])
+        {
+            AddImageLocked(image, $"attached by the user (message {_turns.Count + 1})");
+        }
+    }
+
+    private string AddImageLocked(byte[] png, string origin)
+    {
+        if (!_registered.Add(png))
+        {
+            return _images.First(i => ReferenceEquals(i.Png, png)).Id;
+        }
+
+        var id = $"img{_images.Count + 1}";
+        _images.Add(new AgentChatImage(id, origin, png));
+        return id;
+    }
+
     /// <inheritdoc cref="IAgentToolChat.AddStep"/>
     public string AddStep(string title, AgentToolKind kind, bool ask, bool allowAlways) => AddStepCore(title, kind, ask, allowAlways, duringTurn: true);
 
@@ -751,6 +824,8 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
         _decisions.Clear();
         _undos.Clear();
         _toolContent = false;
+        _images.Clear();
+        _registered.Clear();
         _answer.Clear();
         _resultText = null;
         _lastQuestion = null;
