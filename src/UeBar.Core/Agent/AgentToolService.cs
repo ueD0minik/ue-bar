@@ -278,8 +278,9 @@ public sealed class AgentToolService
     /// read now (only the allowed tools) and does not change during the turn – a policy switched off later is still
     /// checked at every call.
     /// </summary>
-    public IAgentToolSession? CreateSession(string consumerId, IAgentToolChat chat, CancellationToken turn)
+    public IAgentToolSession? CreateSession(string consumerId, IAgentToolChat chat, CancellationToken turn, AgentTurnScope? scope = null, bool roleToolsOnly = false)
     {
+        scope ??= new AgentTurnScope();
         if (!IsEnabled(consumerId))
         {
             return null;
@@ -287,7 +288,7 @@ public sealed class AgentToolService
 
         var tools = new List<(AgentTool Tool, DescribedAction Action)>();
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var entry in ListTools(consumerId).Where(e => e.Policy != AgentToolPolicy.Off && !e.Forbidden))
+        foreach (var entry in ListTools(consumerId).Where(e => e.Policy != AgentToolPolicy.Off && !e.Forbidden && scope.Offers(e.Action) && (!roleToolsOnly || scope.IsRoleTool(e.Action))))
         {
             if (!names.Add(entry.ToolName))
             {
@@ -298,7 +299,7 @@ public sealed class AgentToolService
             tools.Add((new AgentTool(entry.ToolName, entry.Action.OwnerModuleId, entry.Action.Description.Summary, schema, entry.Action.Description.Kind), entry.Action));
         }
 
-        return new AgentToolSession(this, consumerId, chat, tools, turn);
+        return new AgentToolSession(this, consumerId, chat, tools, turn, scope) { RoleToolsOnly = roleToolsOnly };
     }
 
     /// <summary>Undo of a done step (the user clicked "Undo") – runs the undo action of the same plugin.</summary>

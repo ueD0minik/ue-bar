@@ -62,6 +62,10 @@ internal sealed class ChatView : UserControl
     private IReadOnlyList<PreparedImage> _hintPictures = [];
     private DispatcherTimer? _hintTimer;
     private readonly ComboBox _options;
+
+    /// <summary>P4-1: "Role: none ▾" – shown when a plugin offers roles.</summary>
+    private readonly Button _role;
+    private readonly TextBlock _roleText;
     private readonly TextBox _input;
     private readonly TextBlock _placeholder;
     private readonly StackPanel _toolSteps = new();
@@ -100,6 +104,7 @@ internal sealed class ChatView : UserControl
         var header = new Grid { Margin = windowChrome ? new Thickness(18, 12, 10, 6) : new Thickness(4, 0, 0, 4), Background = Brushes.Transparent };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -143,19 +148,48 @@ internal sealed class ChatView : UserControl
             ToolTip = Loc.Get("Response_OptionTip"),
         };
         _options.SelectionChanged += (_, _) => OnOptionChosen();
-        Grid.SetColumn(_options, 2);
+        _roleText = new TextBlock { FontSize = 13, MaxWidth = 210, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var roleContent = new StackPanel { Orientation = Orientation.Horizontal };
+        roleContent.Children.Add(_roleText);
+        roleContent.Children.Add(new TextBlock { Style = StyleOf("IconText"), Text = IconGlyphs.Get("U+E70D"), FontSize = 10, Margin = new Thickness(8, 1, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        _role = new Button
+        {
+            Style = StyleOf("BarButton"),
+            Height = 30,
+            Padding = new Thickness(12, 0, 10, 0),
+            Margin = new Thickness(8, 0, 0, 0),
+            Content = roleContent,
+            ToolTip = Loc.Get("Chat_RoleTip"),
+            Visibility = Visibility.Collapsed,
+        };
+        _role.Click += (_, _) => _ = OpenRoleMenuAsync();
+        System.Windows.Automation.AutomationProperties.SetAutomationId(_role, "ChatRole");
+        Grid.SetColumn(_role, 2);
+        header.Children.Add(_role);
+        Grid.SetColumn(_options, 3);
         header.Children.Add(_options);
 
         var newChat = IconButton(IconGlyphs.Get("U+E710"), Loc.Get("Response_NewChat"), NewChat);
-        Grid.SetColumn(newChat, 3);
+        Grid.SetColumn(newChat, 4);
         header.Children.Add(newChat);
         if (windowChrome)
         {
             var close = IconButton(IconGlyphs.Get("U+E711"), Loc.Get("Response_Close"), () => CloseRequested?.Invoke(this, EventArgs.Empty));
-            Grid.SetColumn(close, 4);
+            Grid.SetColumn(close, 5);
             header.Children.Add(close);
         }
 
+        // A long role name gives way: switcher and "new chat" stay visible in a narrow tile.
+        void FitRole()
+        {
+            const double RoleFrame = 48; // padding, arrow and margin around the name
+            var others = header.Children.OfType<FrameworkElement>().Where(e => e != _role && Grid.GetColumn(e) != 1 && e.Visibility == Visibility.Visible)
+                .Sum(e => e.ActualWidth + e.Margin.Left + e.Margin.Right);
+            _roleText.MaxWidth = Math.Clamp(ActualWidth - header.Margin.Left - header.Margin.Right - others - RoleFrame - (windowChrome ? 90 : 0), 60, 210);
+        }
+
+        SizeChanged += (_, _) => FitRole(); // not the header: it grows with a content that is too wide
+        _options.SizeChanged += (_, _) => FitRole();
         root.Children.Add(header);
 
         // History: finished turns, then the current question and answer.
@@ -462,6 +496,7 @@ internal sealed class ChatView : UserControl
         UpdateAttachments();
         UpdateQuickActions(turns.Count);
         UpdateOptions();
+        UpdateRole();
         if (_session.IsRunning)
         {
             _scroller.ScrollToEnd();
@@ -588,6 +623,7 @@ internal sealed class ChatView : UserControl
     {
         "timeout" => Loc.Get("Response_Timeout"),
         "module" => Loc.Get("Response_ModuleGone"),
+        "role" => Loc.Get("Chat_RoleGone"),
         "error" => Loc.Get("Response_Error"),
         _ => error,
     };
@@ -797,6 +833,73 @@ internal sealed class ChatView : UserControl
         }
 
         _ = _session.SelectOptionAsync(id);
+    }
+
+    // ------------------------------------------------------------------ role (P4-1)
+
+    /// <summary>What the role button says; null = not shown (tests).</summary>
+    internal string? RoleShown => _role.Visibility == Visibility.Visible ? _roleText.Text : null;
+
+    private void UpdateRole()
+    {
+        _role.Visibility = _session.OffersRoles ? Visibility.Visible : Visibility.Collapsed;
+        _roleText.Text = _session.RoleName is { } name ? Loc.F("Chat_Role", name) : Loc.Get("Chat_RoleNone");
+        _roleText.Foreground = Res(_session.RoleKey is null ? "SubTextBrush" : "TextBrush");
+        System.Windows.Automation.AutomationProperties.SetName(_role, _roleText.Text);
+        _role.ToolTip = _session.RoleKey is null ? Loc.Get("Chat_RoleTip") : $"{_roleText.Text}\n{Loc.Get("Chat_RoleTip")}";
+    }
+
+    /// <summary>The list of roles – read when it is opened (off the UI thread), so a new folder shows up at once.</summary>
+    private async Task OpenRoleMenuAsync()
+    {
+        _role.IsEnabled = false;
+        IReadOnlyList<AssistantRoleEntry> roles;
+        try
+        {
+            roles = await _session.GetRolesAsync();
+        }
+        finally
+        {
+            _role.IsEnabled = true;
+        }
+
+        if (IsVisible)
+        {
+            RoleMenu(roles).IsOpen = true;
+        }
+    }
+
+    internal ContextMenu RoleMenu(IReadOnlyList<AssistantRoleEntry> roles)
+    {
+        var menu = new ContextMenu { Style = StyleOf("DarkContextMenu"), PlacementTarget = _role, Placement = PlacementMode.Bottom };
+        menu.Items.Add(RoleItem(Loc.Get("Chat_RoleNoneItem"), IconGlyphs.Get("U+E711"), null));
+        foreach (var entry in roles)
+        {
+            var item = RoleItem(entry.Role.Name, IconGlyphs.Get(entry.Role.Icon ?? "U+E7BE"), entry);
+            item.ToolTip = entry.Role.Description;
+            item.InputGestureText = entry.Role.ShortName ?? "";
+            menu.Items.Add(item);
+        }
+
+        if (roles.Count == 0)
+        {
+            var hint = MenuItem(Loc.Get("Chat_RolesEmpty"), "", () => { });
+            hint.IsEnabled = false;
+            menu.Items.Add(hint);
+        }
+
+        return menu;
+
+        MenuItem RoleItem(string header, string glyph, AssistantRoleEntry? entry)
+        {
+            var item = MenuItem(header, glyph, () =>
+            {
+                _session.ChooseRole(entry);
+                FocusInput();
+            });
+            item.IsChecked = string.Equals(_session.RoleKey, entry?.Key, StringComparison.OrdinalIgnoreCase);
+            return item;
+        }
     }
 
     private void NewChat()

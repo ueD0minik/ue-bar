@@ -28,7 +28,7 @@ internal sealed class ModuleFieldEditor
     private readonly SettingsService _settings;
     private readonly IUeLogger _log;
     private readonly ModuleEntry _module;
-    private readonly IReadOnlyList<SettingField> _fields;
+    private IReadOnlyList<SettingField> _fields;
     private readonly Window? _owner;
     private readonly bool _immediate;
     private readonly Dictionary<string, (string? Value, bool IsSecret)> _pending = new(StringComparer.Ordinal);
@@ -70,9 +70,58 @@ internal sealed class ModuleFieldEditor
     /// <summary>P2-5: where "Add as tile" puts a tile (settings window only).</summary>
     public UeBar.App.Bar.Edit.LayoutCoordinator? Layout { get; init; }
 
+    private readonly Dictionary<string, string> _buttonResults = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _buttons = new(StringComparer.Ordinal);
+    private Border? _card;
+    private bool _withTest;
+
     /// <summary>Card with all fields + "Test connection" (if the module can do it).</summary>
     public Border Build(bool withTest = true)
     {
+        _withTest = withTest;
+        return _card = BuildCard();
+    }
+
+    /// <summary>
+    /// P4-1: after a button ran, the page shows what the module says now (e.g. a list that was read anew) – in place, the
+    /// page stays where it is. Only when something changed, or when the module draws list rows itself.
+    /// </summary>
+    private async Task RefreshAsync(string buttonKey)
+    {
+        if (!_immediate || _card is not { } card)
+        {
+            return;
+        }
+
+        var read = await _registry.InvokeAsync(_module.Id, "Read setting fields", (m, _) =>
+            Task.FromResult(m is IModuleSettings s ? s.SettingFields : (IReadOnlyList<SettingField>)[]));
+        if (!read.Succeeded || read.Value is not { Count: > 0 } fields
+            || (Signature(fields) == Signature(_fields) && _module.Module is not ISettingListPresenter))
+        {
+            return;
+        }
+
+        var focused = _buttons.TryGetValue(buttonKey, out var before) && before.IsKeyboardFocused;
+        _fields = fields;
+        Detach(_testResults);
+        Detach(_saved);
+        var made = BuildCard();
+        var content = made.Child;
+        made.Child = null;
+        card.Child = content;
+        if (focused && _buttons.TryGetValue(buttonKey, out var after))
+        {
+            _ = after.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => after.Focus());
+        }
+    }
+
+    private static string Signature(IReadOnlyList<SettingField> fields) => System.Text.Json.JsonSerializer.Serialize(fields);
+
+    private static void Detach(FrameworkElement element) => (element.Parent as Panel)?.Children.Remove(element);
+
+    private Border BuildCard()
+    {
+        var withTest = _withTest;
         var current = _settings.GetModuleSettings(_module.Id);
         var rows = new List<UIElement>();
         _shown.Clear();
@@ -162,16 +211,19 @@ internal sealed class ModuleFieldEditor
             case SettingFieldKind.Button:
             {
                 // P2-3: a button the module runs (e.g. "Open location access"); stores nothing.
-                var result = Hint("");
+                var result = Hint(_buttonResults.GetValueOrDefault(field.Key, ""));
                 async Task RunAsync()
                 {
                     var run = await _registry.InvokeAsync(_module.Id, $"Settings button {field.Key}", (m, ct) =>
                         m is IModuleSettingsActions actions ? actions.RunSettingsActionAsync(field.Key, ct) : Task.FromResult<string?>(null));
-                    result.Text = run.Succeeded ? run.Value ?? "" : Loc.Get("Modules_NotResponding");
+                    result.Text = _buttonResults[field.Key] = run.Succeeded ? run.Value ?? "" : Loc.Get("Modules_NotResponding");
+                    await RefreshAsync(field.Key);
                 }
 
                 var content = new StackPanel();
-                content.Children.Add(Button(field.ButtonText ?? field.Label, () => _ = RunAsync()));
+                var button = Button(field.ButtonText ?? field.Label, () => _ = RunAsync());
+                _buttons[field.Key] = button;
+                content.Children.Add(button);
                 result.Margin = new Thickness(2, 6, 0, 0);
                 content.Children.Add(result);
                 return Row(field.Label, field.Description, content, controlBelow: true);

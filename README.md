@@ -119,6 +119,10 @@ An assistant plugin such as Claude (plugin 1.3.0) can read and control things in
   control action asks – a slide that says "switch off the Wi-Fi" never switches anything by itself.
 - Home Assistant: only devices **exposed to Assist** in Home Assistant. With a token that is no administrator's, the
   devices on your tiles take their place (1.12.0; the Tools page says so).
+- **Expert roles** (1.13.0): a plugin can offer roles with their own material and tools, chosen at the top of the chat
+  ("Role: none"). Together the [Library](https://github.com/ueD0minik/ue-bar-plugins/tree/main/bibliothek) and Claude
+  plugins answer from your own text files and name the source. The tools of a role only read and exist only while it is
+  chosen.
 - **Time and planned actions** (1.12.0, Claude plugin 1.4.0): the assistant knows date and time and can **wait** (up
   to 60 s) or **plan** an action – "turn the light on and in 2 minutes off again". You answer one question for the whole
   plan; every planned step shows as a timer ("Light off (Claude)") with **Stop** on the timer tile. Planned actions do
@@ -239,7 +243,8 @@ its own version and a ZIP in the releases, not part of the installer:
 
 | Plugin | What it does |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct), tools of ue Bar with your OK (1.3.0), planned actions, own screenshots and skills (1.4.0) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in the bar: chat with images (`Win + Alt + C`, own tab), `c <question>`, content actions (answer the question in an image, ask about a screenshot, summarize, translate, correct), tools of ue Bar with your OK (1.3.0), planned actions, own screenshots and skills (1.4.0), expert roles (1.5.0) – with your Claude subscription through Claude Code, or an API key; nothing is stored |
+| [Library](https://github.com/ueD0minik/ue-bar-plugins/tree/main/bibliothek) (`bibliothek`) | Expert roles with your own material: text files in a folder next to the portable exe (or in your profile), the role chosen in the chat, answers from your material with the source – searched on your PC, only the matching places are sent |
 
 ### Plugins by others
 

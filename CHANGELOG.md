@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.13.0 – Expert roles for AI assistants
+
+New function; plugin interface **1.12** (SDK package 1.12.0). Old plugins run unchanged.
+
+### New
+- **Roles in the chat:** a plugin can offer expert roles to an assistant plugin – e.g. the new Library plugin
+  (`bibliothek`, in the ue-bar-plugins repository) with your own material as text files, together with the Claude plugin
+  1.5.0. At the top of the chat (window, tab, tile) a selector "Role: none" appears as soon as a plugin offers roles. The
+  choice holds for the conversation and "New chat" keeps it.
+- **Tools of a role** exist only while a role is chosen, only read, and get the role from ue Bar itself – the assistant can
+  not pass another one. A tool can have a limit of characters per answer; ue Bar counts everything and tells the
+  assistant when it is used up.
+- **Settings pages of plugins refresh in place:** after a button like "Refresh list" (skills, roles) the new list shows at
+  once, without leaving the page.
+
+### Plugin interface 1.12 (additions only)
+- `IAssistantRoleProvider` (`AssistantRole`, `AssistantRoleTurn`, `AssistantRoleContext`) – a plugin offers roles.
+- `IAssistantRoles`, `ContentActionInfo.UsesRole`/`RoleKey`, `ContentActionRequest.Role`, `ContentActionStart.RoleKey`,
+  `IContentResponse.RoleTools` – an assistant plugin uses them.
+- `BusActionDescription.RoleParameter` and `TurnCharLimit`.
+- `IHostFolders` – the folder next to the portable exe, the user folder and the local folder of ue Bar.
+
+### Changed
+- Timer README: planned actions and **pause** – the rule "more than 5 minutes late: do not run, only report" counts from
+  the real end of the timer, pauses included. Now covered by tests.
+
+### Fixed
+- **Possible hang when switching "Hide from screen captures":** WPF keeps a hidden helper window on every thread that
+  worked with images; changing the style of one whose thread reads no messages blocked the UI thread for good. Hidden
+  windows of other threads are now left alone (they are never on a capture).
+
 ## 1.12.0 – AI assistants with a sense of time, planned actions and their own screenshots
 
 New function; plugin interface **1.11** (SDK package 1.11.0). Old plugins run unchanged.

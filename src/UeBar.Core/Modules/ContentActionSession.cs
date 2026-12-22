@@ -160,6 +160,12 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
         PasteTarget = start.PasteTarget;
         EmbeddedKey = embeddedKey;
         LastUsed = DateTimeOffset.UtcNow;
+
+        // P4-1: a conversation starts with the role it was opened with, otherwise with the one chosen last.
+        if (UsesRoles)
+        {
+            RoleKey = start.RoleKey is { Length: > 0 } key ? key : service.Roles.LastChosen(action.ModuleId)?.Key;
+        }
     }
 
     public ContentActionEntry Action { get; }
@@ -331,6 +337,54 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
 
     /// <summary>Something changed – re-read the properties. Any thread.</summary>
     public event EventHandler? Changed;
+
+    // ------------------------------------------------------------------ role (P4-1)
+
+    /// <summary>The role of this conversation (<see cref="AssistantRoleEntry.Key"/>); null = none. Kept by "New chat".</summary>
+    public string? RoleKey { get; private set; }
+
+    /// <summary>The role's name – its key's last part until the list was read once.</summary>
+    public string? RoleName => RoleKey is not { } key ? null
+        : _service.Roles.KnownName(key) ?? (AssistantRoleService.TryParse(key, out _, out var role) ? role : key);
+
+    /// <summary>Can this conversation have a role (a chat, or an action that answers in the chosen one)?</summary>
+    public bool UsesRoles => Action.Action.IsChat || Action.Action.UsesRole && Action.Action.RoleKey is null;
+
+    /// <summary>Show the selector: the conversation can have a role and a plugin offers some (or one is chosen).</summary>
+    public bool OffersRoles => UsesRoles && (RoleKey is not null || _service.Roles.HasProviders);
+
+    /// <summary>The roles for the selector – reads the plugins' folders, off the caller's thread.</summary>
+    public Task<IReadOnlyList<AssistantRoleEntry>> GetRolesAsync(CancellationToken cancellationToken = default) => _service.Roles.GetRolesAsync(cancellationToken);
+
+    /// <summary>The user chose a role (null = none): from the next message on, and for new conversations.</summary>
+    public void ChooseRole(AssistantRoleEntry? role)
+    {
+        _service.Roles.Remember(Action.ModuleId, role);
+        UseRole(role?.Key);
+    }
+
+    /// <summary>Sets the role of this conversation only (e.g. a quick command).</summary>
+    public void UseRole(string? key)
+    {
+        if (!UsesRoles || string.Equals(RoleKey, key, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        RoleKey = key;
+        _service.Log.Info(Action.ModuleId, $"Content action {Action.Action.Id}: {(key is null ? "no role" : "role chosen")}");
+        Touch();
+        Raise();
+    }
+
+    /// <summary>The role of a turn: the action's fixed one, otherwise the conversation's when the action uses it.</summary>
+    private string? RoleOfTurn(string actionId)
+    {
+        var action = actionId == Action.Action.Id ? Action.Action : _service.Find(Action.ModuleId, actionId)?.Action;
+        return action is null ? null
+            : action.RoleKey is { Length: > 0 } fixedRole ? fixedRole
+            : action.UsesRole ? RoleKey : null;
+    }
 
     // ------------------------------------------------------------------ attachments (P3-3)
 
@@ -900,8 +954,52 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
 
         LastUsed = DateTimeOffset.UtcNow;
         Raise();
-        var writer = new Writer(this, turn) { TurnToken = cts.Token, Provider = entry.Module };
         var clock = Stopwatch.StartNew();
+
+        // P4-1: the role's instructions and the material that fits this question – read before the assistant is asked.
+        if (RoleOfTurn(request.ActionId) is { } roleKey)
+        {
+            var role = AssistantRoleService.TryParse(roleKey, out _, out var roleId)
+                ? await _service.Roles.PrepareAsync(roleKey, new AssistantRoleTurn(roleId)
+                {
+                    Question = request.Question,
+                    Text = (request.Attachments ?? (request.History.Count == 0 ? request.Content : null))?.Text,
+                    PreviousQuestion = request.History.Select(t => t.Question).LastOrDefault(q => q is not null),
+                }, cts.Token).ConfigureAwait(false)
+                : null;
+            lock (_lock)
+            {
+                if (turn != _turnNumber)
+                {
+                    return;
+                }
+
+                if (role is null)
+                {
+                    IsRunning = false;
+                    Error = cts.IsCancellationRequested ? null : "role";
+                }
+                else if (role.Material is not null)
+                {
+                    _toolContent = true; // material counts as content: control actions ask from now on
+                }
+            }
+
+            if (role is null)
+            {
+                Raise();
+                return;
+            }
+
+            request = request with { Role = role };
+        }
+
+        var writer = new Writer(this, turn)
+        {
+            TurnToken = cts.Token,
+            Provider = entry.Module,
+            Scope = new AgentTurnScope(request.Role?.Key, request.Role?.Material?.Length ?? 0),
+        };
         var result = await _service.Registry.InvokeAsync<bool>(
             entry.Id,
             $"Content action {request.ActionId}",
@@ -933,7 +1031,7 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
 
         LastUsed = DateTimeOffset.UtcNow;
         var attachedText = request.Attachments is { } a ? $", attached {ContentActionService.Describe(a)}" : "";
-        _service.Log.Info(entry.Id, $"Content action {request.ActionId}: turn {(result.Outcome == GuardOutcome.Success ? "done" : result.Outcome.ToString().ToLowerInvariant())} in {clock.Elapsed.TotalSeconds:0.0} s ({Turns.Count} earlier turns{attachedText})");
+        _service.Log.Info(entry.Id, $"Content action {request.ActionId}: turn {(result.Outcome == GuardOutcome.Success ? "done" : result.Outcome.ToString().ToLowerInvariant())} in {clock.Elapsed.TotalSeconds:0.0} s ({Turns.Count} earlier turns{attachedText}{(request.Role is null ? "" : ", with a role")})");
         Raise();
     }
 
@@ -1003,11 +1101,16 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
     {
         private readonly Lock _toolsLock = new();
         private IAgentToolSession? _tools;
+        private IAgentToolSession? _roleTools;
         private bool _toolsMade;
+        private bool _roleToolsMade;
 
         public CancellationToken TurnToken { get; init; }
 
         public IModule? Provider { get; init; }
+
+        /// <summary>P4-1: the turn's role and what of its limit is used.</summary>
+        public AgentTurnScope Scope { get; init; } = new();
 
         /// <summary>P3-4: the tools for this turn – only an assistant plugin with tools on, made when it first asks.</summary>
         public IAgentToolSession? AgentTools
@@ -1021,11 +1124,33 @@ public sealed class ContentActionSession : IDisposable, IAgentToolChat
                         _toolsMade = true;
                         if (Provider is IAgentToolUser && session._service.AgentTools is { } service)
                         {
-                            _tools = service.CreateSession(session.Action.ModuleId, session, TurnToken);
+                            _tools = service.CreateSession(session.Action.ModuleId, session, TurnToken, Scope);
                         }
                     }
 
                     return _tools;
+                }
+            }
+        }
+
+        /// <summary>P4-1: only the tools of the role, for actions that use no others; null when it has none.</summary>
+        public IAgentToolSession? RoleTools
+        {
+            get
+            {
+                lock (_toolsLock)
+                {
+                    if (!_roleToolsMade)
+                    {
+                        _roleToolsMade = true;
+                        if (Scope.RoleId is not null && Provider is IAgentToolUser && session._service.AgentTools is { } service
+                            && service.CreateSession(session.Action.ModuleId, session, TurnToken, Scope, roleToolsOnly: true) is { Tools.Count: > 0 } tools)
+                        {
+                            _roleTools = tools;
+                        }
+                    }
+
+                    return _roleTools;
                 }
             }
         }

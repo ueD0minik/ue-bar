@@ -1540,6 +1540,24 @@ Its tiles stay in the layout as placeholders, its settings are kept.</value>
   <data name="Edit_EmptyTab" xml:space="preserve">
     <value>Empty tab</value>
   </data>
+  <data name="Chat_Role" xml:space="preserve">
+    <value>Role: {0}</value>
+  </data>
+  <data name="Chat_RoleNone" xml:space="preserve">
+    <value>Role: none</value>
+  </data>
+  <data name="Chat_RoleNoneItem" xml:space="preserve">
+    <value>No role</value>
+  </data>
+  <data name="Chat_RoleTip" xml:space="preserve">
+    <value>Role for this conversation – with its own instructions and material</value>
+  </data>
+  <data name="Chat_RolesEmpty" xml:space="preserve">
+    <value>No roles found – see the plugin's settings</value>
+  </data>
+  <data name="Chat_RoleGone" xml:space="preserve">
+    <value>The role is not available right now (its folder, its stick or its plugin is missing). Choose another one at the top, or "No role".</value>
+  </data>
   <data name="Chat_EmptyHint" xml:space="preserve">
     <value>Ask anything. Paste images with Ctrl+V, drag them in or attach them with the paper clip. Shift+Enter makes a new line. Nothing is saved.</value>
   </data>

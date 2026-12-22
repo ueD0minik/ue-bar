@@ -362,6 +362,45 @@ public sealed class WindowListAndNameTests
         Assert.Equal(ToolWindow, result.laterStyle & ToolWindow);
     }
 
+    /// <summary>
+    /// P4-1: a thread that rendered an image and never reads messages has a hidden WPF window. Changing its style would
+    /// block the UI thread forever, so the switch must not even see it – but it still sees the hidden windows of its own thread.
+    /// </summary>
+    [Fact]
+    public void Hidden_windows_of_other_threads_are_left_alone()
+    {
+        using var ready = new ManualResetEventSlim();
+        using var done = new ManualResetEventSlim();
+        var foreign = IntPtr.Zero;
+        var thread = new Thread(() =>
+        {
+            using var source = new HwndSource(new HwndSourceParameters("foreign") { WindowStyle = 0, Width = 10, Height = 10 });
+            foreign = source.Handle;
+            ready.Set();
+            done.Wait(); // alive, but reads no messages
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        ready.Wait();
+        try
+        {
+            var (own, all, visible) = Wpf.Run(() =>
+            {
+                using var source = new HwndSource(new HwndSourceParameters("own") { WindowStyle = 0, Width = 10, Height = 10 });
+                var windows = new Win32ShieldWindows();
+                return (source.Handle, windows.OwnTopLevelWindows(visibleOnly: false), windows.OwnTopLevelWindows(visibleOnly: true));
+            });
+            Assert.Contains(own, all);
+            Assert.DoesNotContain(foreign, all);
+            Assert.DoesNotContain(foreign, visible);
+        }
+        finally
+        {
+            done.Set();
+            thread.Join();
+        }
+    }
+
     private static long Style(IntPtr hwnd) => GetWindowLongPtr(hwnd, -20).ToInt64();
 
     /// <summary>The rule Alt+Tab, the task view and the window pickers of OBS/Teams/Discord follow.</summary>

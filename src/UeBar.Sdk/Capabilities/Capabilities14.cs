@@ -121,6 +121,17 @@ public sealed record ContentActionInfo(string Id, string Label, ContentKinds Kin
     /// running plugins is used. Its window shows the plugin's other actions as quick actions for attached content.
     /// </summary>
     public bool IsChat { get; init; }
+
+    /// <summary>
+    /// Contract 1.12 (P4-1): the action answers in the role chosen for the conversation (<see cref="ContentActionRequest.Role"/>).
+    /// </summary>
+    public bool UsesRole { get; init; }
+
+    /// <summary>
+    /// Contract 1.12: a fixed role (<see cref="AssistantRoleEntry.Key"/>) – the action always answers in it, whatever is
+    /// chosen in the conversation.
+    /// </summary>
+    public string? RoleKey { get; init; }
 }
 
 /// <summary>One finished turn of the conversation in an answer window (memory only, gone when it closes).</summary>
@@ -165,6 +176,9 @@ public sealed record ContentActionRequest(string ActionId, ContentItem Content)
 
     /// <summary>UI language ("de", "en") – a hint for the language of the answer.</summary>
     public string? UiLanguage { get; init; }
+
+    /// <summary>Contract 1.12 (P4-1): the role to answer in, prepared for this message; null = none.</summary>
+    public ActiveAssistantRole? Role { get; init; }
 }
 
 /// <summary>A choice in the small switcher of the answer window, e.g. a model.</summary>
@@ -202,6 +216,13 @@ public interface IContentResponse
     /// with tools switched on in its settings; null otherwise (and on hosts before 1.10).
     /// </summary>
     IAgentToolSession? AgentTools => null;
+
+    /// <summary>
+    /// Contract 1.12 (P4-1): only the tools of the message's role (<see cref="ContentActionRequest.Role"/>) – for actions that
+    /// use no other tools. <see cref="AgentTools"/> has them as well; use one of the two per message. Null without a role,
+    /// when the role has no tools or tools are switched off.
+    /// </summary>
+    IAgentToolSession? RoleTools => null;
 }
 
 /// <summary>
@@ -244,6 +265,9 @@ public sealed record ContentActionStart
     /// action is brought to the front and gets the content attached (one chat window per chat action).
     /// </summary>
     public bool AttachOnly { get; init; }
+
+    /// <summary>Contract 1.12 (P4-1): sets the role of the conversation (<see cref="AssistantRoleEntry.Key"/>); null = as it is.</summary>
+    public string? RoleKey { get; init; }
 }
 
 /// <summary>

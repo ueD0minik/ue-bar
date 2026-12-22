@@ -59,7 +59,11 @@ public sealed class ContentActionService
     {
         _registry = registry;
         _log = log;
+        Roles = new UeBar.Core.Agent.AssistantRoleService(registry, log);
     }
+
+    /// <summary>P4-1: the roles plugins offer for conversations.</summary>
+    public UeBar.Core.Agent.AssistantRoleService Roles { get; }
 
     /// <summary>Set by the app; without it nothing can be shown and every start returns false.</summary>
     public IHostContentActionUi? Ui { get; set; }
@@ -152,6 +156,11 @@ public sealed class ContentActionService
         if (action.Action.IsChat && OpenChatWindow(moduleId, actionId) is { } open)
         {
             open.PasteTarget = start.PasteTarget ?? open.PasteTarget;
+            if (start.RoleKey is { Length: > 0 } role)
+            {
+                open.UseRole(role);
+            }
+
             var attached = content.IsEmpty ? AttachResult.Empty : open.Attach(content);
             _log.Info(moduleId, $"Content action {actionId}: open chat brought to the front ({(attached == AttachResult.Added ? Describe(content) + " attached" : "nothing attached")}, {start.Origin})");
             ui.Activate(open);

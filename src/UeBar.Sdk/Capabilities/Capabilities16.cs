@@ -105,6 +105,20 @@ public sealed record BusActionDescription(string Summary, AgentToolKind Kind)
     /// "always allow".
     /// </summary>
     public bool AskByDefault { get; init; }
+
+    /// <summary>
+    /// Contract 1.12 (P4-1): the action is a tool of this module's roles (<see cref="IAssistantRoleProvider"/>). It is offered
+    /// only in a conversation with such a role; the core fills this argument with the role's ID and the AI never sees it,
+    /// so it can reach no other role. Not one of <see cref="Parameters"/>.
+    /// </summary>
+    public string? RoleParameter { get; init; }
+
+    /// <summary>
+    /// Contract 1.12: at most this many characters of results of the module's tools with a limit (and of
+    /// <see cref="AssistantRoleContext.Material"/>) in one message – then the result is cut, and further calls are refused
+    /// with a note for the AI. Null = only the general limit per result.
+    /// </summary>
+    public int? TurnCharLimit { get; init; }
 }
 
 /// <summary>Bus access with descriptions (contract 1.10): the core's <see cref="IModuleBus"/> implements it.</summary>

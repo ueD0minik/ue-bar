@@ -97,6 +97,35 @@ public sealed class AgentScheduleTests
         Assert.Equal(2, chat.ToolSteps.Count); // the plan + the step that ran now; no new question later
     }
 
+    /// <summary>
+    /// P4-1: "more than 5 minutes late: only report" counts from the end of the timer – a timer the user paused for hours
+    /// ends later than planned, but not late.
+    /// </summary>
+    [Theory]
+    [InlineData(180, 0, true)] // paused for 3 hours, then ran out: runs
+    [InlineData(180, 4, true)] // … and noticed 4 minutes after its end: runs
+    [InlineData(180, 6, false)] // … and noticed 6 minutes after its end (standby): only reported
+    [InlineData(0, 6, false)]
+    public async Task Late_counts_from_the_end_of_the_timer_with_its_pauses(int pausedMinutes, int noticedLate, bool runs)
+    {
+        await using var env = await Env.StartAsync();
+        var chat = env.OpenChat();
+        env.Agent.Script = async (session, _, ct) => await session!.CallAsync("agent_schedule", Plan(("dev_switch", false, 120)), ct);
+        var sending = chat.SendAsync("In 2 Minuten das Licht aus");
+        chat.ResolveToolStep((await StepAsync(chat, ToolStepState.Proposed)).Id, approve: true);
+        await sending;
+        var timer = Assert.Single(env.Timer.Started);
+
+        env.Time.Advance(TimeSpan.FromMinutes(2 + pausedMinutes + noticedLate));
+        var ran = new TaskCompletionSource<bool>();
+        env.Tools.Scheduler.Ran += (_, r) => ran.TrySetResult(r.Success);
+        env.Timer.Finish(timer.Id, DateTimeOffset.Now.AddMinutes(-noticedLate));
+
+        Assert.Equal(runs, await ran.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(runs ? [false] : [], env.Device.Switches);
+        Assert.Single(env.Notices); // done or not run – the user hears about it either way
+    }
+
     [Fact]
     public async Task Rejecting_the_plan_runs_and_plans_nothing()
     {
@@ -566,8 +595,11 @@ public sealed class AgentScheduleTests
             return Task.CompletedTask;
         }
 
-        public void Finish(string id) =>
-            _bus!.RaiseEvent(AgentScheduler.TimerFinishedEvent, new JsonObject { ["id"] = id, ["name"] = "x", ["seconds"] = 1, ["at"] = DateTimeOffset.Now });
+        public void Finish(string id) => Finish(id, DateTimeOffset.Now);
+
+        /// <summary><paramref name="end"/>: when the timer really ran out (pauses included).</summary>
+        public void Finish(string id, DateTimeOffset end) =>
+            _bus!.RaiseEvent(AgentScheduler.TimerFinishedEvent, new JsonObject { ["id"] = id, ["name"] = "x", ["seconds"] = 1, ["at"] = end });
 
         public void Remove(string id) => _bus!.RaiseEvent(AgentScheduler.TimerRemovedEvent, new JsonObject { ["id"] = id });
 

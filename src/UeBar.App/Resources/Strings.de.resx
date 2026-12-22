@@ -1540,6 +1540,24 @@ Seine Kacheln bleiben als Platzhalter im Layout, seine Einstellungen bleiben erh
   <data name="Edit_EmptyTab" xml:space="preserve">
     <value>Leerer Tab</value>
   </data>
+  <data name="Chat_Role" xml:space="preserve">
+    <value>Rolle: {0}</value>
+  </data>
+  <data name="Chat_RoleNone" xml:space="preserve">
+    <value>Rolle: keine</value>
+  </data>
+  <data name="Chat_RoleNoneItem" xml:space="preserve">
+    <value>Keine Rolle</value>
+  </data>
+  <data name="Chat_RoleTip" xml:space="preserve">
+    <value>Rolle für dieses Gespräch – mit eigener Anweisung und eigenem Stoff</value>
+  </data>
+  <data name="Chat_RolesEmpty" xml:space="preserve">
+    <value>Keine Rollen gefunden – siehe Einstellungen des Plugins</value>
+  </data>
+  <data name="Chat_RoleGone" xml:space="preserve">
+    <value>Die Rolle ist gerade nicht da (Ordner, Stick oder Plugin fehlt). Wähle oben eine andere oder „Keine Rolle“.</value>
+  </data>
   <data name="Chat_EmptyHint" xml:space="preserve">
     <value>Frag einfach. Bilder mit Strg+V einfügen, hineinziehen oder mit der Büroklammer anhängen. Umschalt+Enter macht eine neue Zeile. Es wird nichts gespeichert.</value>
   </data>

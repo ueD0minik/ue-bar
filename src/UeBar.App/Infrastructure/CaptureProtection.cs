@@ -348,10 +348,16 @@ internal sealed class Win32ShieldWindows : IShieldWindows
 
     public IReadOnlyList<IntPtr> OwnTopLevelWindows(bool visibleOnly)
     {
+        // P4-1: WPF makes a hidden helper window on every thread that works with images, also on pool threads. Those never
+        // read their messages, and changing such a window's style waits for its thread – the UI thread would hang for good.
+        // So hidden windows of other threads are left out; should one ever be shown, WindowShown takes care of it.
+        var thread = GetCurrentThreadId();
         var list = new List<IntPtr>();
         EnumWindows((window, _) =>
         {
-            if (IsOwn(window) && (!visibleOnly || IsWindowVisible(window)))
+            var owner = GetWindowThreadProcessId(window, out var process);
+            var visible = IsWindowVisible(window);
+            if (owner != 0 && process == OwnProcess && (visible || (!visibleOnly && owner == thread)))
             {
                 list.Add(window);
             }
@@ -512,6 +518,9 @@ internal sealed class Win32ShieldWindows : IShieldWindows
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

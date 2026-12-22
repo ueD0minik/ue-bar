@@ -102,7 +102,9 @@ timer can be undone). Settings → the assistant's plugin → Tools.
 **Planned actions (ue Bar 1.12.0):** when the assistant plans something for later ("in 5 minutes my monitor off"), it
 shows here as a timer named like "Monitor off (Claude)" with the time left. **Stop** on the timer tile cancels the
 action. These timers make no sound of their own (ue Bar reports what the action did) and are never saved – they are gone
-after closing ue Bar.
+after closing ue Bar. **Pausing** the timer moves the action: it runs when the timer really ends, however long it was
+paused. If ue Bar notices the end more than 5 minutes late (the PC was in standby), the action does not run any more –
+you only get a message. These 5 minutes count from the end of the timer, not from the time planned first.
 
 ## Resources
 

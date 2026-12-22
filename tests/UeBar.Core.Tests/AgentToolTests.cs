@@ -19,11 +19,11 @@ public sealed class AgentToolTests
     private static readonly byte[] Png = [137, 80, 78, 71, 9];
 
     [Fact]
-    public void Contract_is_1_11()
+    public void Contract_is_1_12()
     {
-        Assert.Equal(new Version(1, 11), CoreApiVersion.Version);
-        Assert.Equal("1.11", CoreApiVersion.Text);
-        Assert.True(CoreApiVersion.Supports(new Version(1, 10)));
+        Assert.Equal(new Version(1, 12), CoreApiVersion.Version);
+        Assert.Equal("1.12", CoreApiVersion.Text);
+        Assert.True(CoreApiVersion.Supports(new Version(1, 11)));
     }
 
     [Fact]

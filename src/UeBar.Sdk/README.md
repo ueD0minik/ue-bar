@@ -11,10 +11,11 @@ a choice popup with search, pasting into the previous window, watching the clipb
 content actions ("Summarize", "Ask …") for texts, screenshots and clipboard entries with the answer window of ue Bar (1.8),
 a chat with several images per message, quick actions, a chat inside a tile (`ChatElement`) and tab templates (1.9),
 bus actions described as tools for AI assistants – read or control, parameters, undo (1.10),
-image parameters, "asks by default", screenshots without picking and a note on the Tools page (1.11).
+image parameters, "asks by default", screenshots without picking and a note on the Tools page (1.11),
+expert roles with their own material and tools for AI assistants (1.12).
 
 ```xml
-<PackageReference Include="UeBar.Sdk" Version="1.11.0" />
+<PackageReference Include="UeBar.Sdk" Version="1.12.0" />
 ```
 
 ```

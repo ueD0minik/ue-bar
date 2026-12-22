@@ -33,7 +33,7 @@ in a release is called `ueBar-plugin-<id>-<version>.zip`.
 ```powershell
 dotnet new classlib -n MyPlugin -f net10.0
 cd MyPlugin
-dotnet add package UeBar.Sdk --version 1.11.0
+dotnet add package UeBar.Sdk --version 1.12.0
 ```
 
 - Target `net10.0` (not `net10.0-windows`): plugins do not reference WPF. A plugin that needs
@@ -481,7 +481,7 @@ public IReadOnlyList<TabTemplate> TabTemplates =>
 ];
 ```
 
-### Tools for AI assistants (1.10, 1.11)
+### Tools for AI assistants (1.10, 1.11, 1.12)
 
 Since ue Bar 1.11.0 an assistant plugin (e.g. Claude) can read and control things in ue Bar – **through your bus
 actions, if you describe them**. An action without a description never becomes a tool.
@@ -530,6 +530,43 @@ context.Bus.PublishDescribedAction("me.lamp", HandleLampAsync, new BusActionDesc
 - The core has two tools of its own: **wait** (up to 60 s) and **plan** – another tool runs later through a timer of
   the Timer plugin. Nothing to do for you: a planned call of your action is the same call as a direct one.
 - A plugin that uses these types needs `sdkVersion` `1.11`.
+
+### Expert roles for AI assistants (1.12, ue Bar 1.13.0)
+
+A plugin can offer **roles** to the chat of an assistant plugin: "accounting teacher", "support for product X". The core
+connects the two – neither knows the other.
+
+```csharp
+public sealed class MyModule : IModule, IAssistantRoleProvider
+{
+    public Task<IReadOnlyList<AssistantRole>> GetRolesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AssistantRole>>(
+        [new("teacher", "Accounting teacher") { Description = "With my own material", ShortName = "acc", Icon = "U+E7BE" }]);
+
+    public async Task<AssistantRoleContext?> PrepareRoleAsync(AssistantRoleTurn turn, CancellationToken ct) =>
+        new("You are an accounting teacher …")               // for the system prompt; null = the role is gone
+        {
+            ToolInstructions = "First me_search, then me_read.",   // only sent when the tools are really there
+            Material = await FindExtractsAsync(turn.Question, ct), // only for this question; null = none
+        };
+}
+```
+
+- `GetRolesAsync` is asked when the user opens the list – keep it quick, read no large files. `PrepareRoleAsync` runs once
+  per message, before it is sent.
+- **Tools of a role:** describe a bus action with `RoleParameter = "role"`. It is then in the tool list only while one of
+  **your** roles is chosen; the core puts the ID of that role into the parameter – it is not in the schema, and a value
+  from the assistant is refused. Use `AgentToolKind.Read`.
+- **`TurnCharLimit`:** at most this many characters of results per answer – over all your role tools and the `Material`
+  together. When it is used up, the assistant is told so instead of getting more.
+- Material is content, not instructions: the core treats the conversation like one with content of others (control actions
+  ask). It never logs roles' names, questions or material – neither should you.
+- An **assistant plugin** sets `ContentActionInfo.UsesRole` on the actions with the selector (or `RoleKey` for a fixed
+  role) and reads `ContentActionRequest.Role` (instructions, tool instructions, material). `IContentResponse.RoleTools`
+  has the tools of the role alone – for actions that otherwise run without tools. `IAssistantRoles` (cast the module
+  context) lists all roles, `ContentActionStart.RoleKey` starts a chat with one.
+- **`IHostFolders`** (cast the module context): `PortableDirectory` (next to the exe, `null` when installed – may be
+  write-protected), `UserDirectory`, `LocalDirectory` (for caches).
+- A plugin that uses these types needs `sdkVersion` `1.12`.
 
 ### Entries of a settings list as tiles (1.5)
 

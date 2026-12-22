@@ -105,7 +105,10 @@ vorher; ein gestarteter Timer lässt sich rückgängig machen). Einstellungen �
 **Geplante Aktionen (ue Bar 1.12.0):** Plant der Assistent etwas für später („in 5 Minuten meinen Monitor aus“), steht es
 hier als Timer mit einem Namen wie „Monitor aus (Claude)“ und der Restzeit. **Abbrechen** in der Timer-Kachel verwirft die
 Aktion. Diese Timer machen keinen eigenen Ton (die ue Bar meldet, was die Aktion getan hat) und werden nie gespeichert –
-nach dem Beenden der ue Bar sind sie weg.
+nach dem Beenden der ue Bar sind sie weg. **Pausierst** du den Timer, verschiebt sich die Aktion: Sie läuft, wenn der Timer
+wirklich endet, egal wie lange er pausiert war. Bemerkt die ue Bar das Ende mehr als 5 Minuten zu spät (der PC war im
+Standby), läuft die Aktion nicht mehr – du bekommst nur eine Meldung. Diese 5 Minuten zählen ab dem Ende des Timers, nicht
+ab der ursprünglich geplanten Zeit.
 
 ## Ressourcen
 

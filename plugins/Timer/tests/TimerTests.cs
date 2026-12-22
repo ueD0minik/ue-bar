@@ -403,6 +403,32 @@ public sealed class BusTests
     }
 
     [Fact]
+    public async Task A_paused_timer_reports_its_real_end_not_the_planned_one()
+    {
+        // P4-1: the core measures "too late" from this time – pauses must be in it.
+        await using var env = new TimerEnv();
+        var consumer = new ConsumerPlugin();
+        env.Registry.Register(consumer);
+        env.Grant("consumer", TimerModule.ModuleId, BusAccess.All);
+        await env.StartAsync();
+        Assert.True(await env.Registry.StartModuleAsync(consumer.Id));
+        BusEvent? finished = null;
+        using var subscription = consumer.Bus!.SubscribeEvent("timer.finished", e => Volatile.Write(ref finished, e));
+
+        var start = env.Time.GetUtcNow();
+        var made = await consumer.Bus.InvokeAsync("timer.start", new JsonObject { ["seconds"] = 60, ["name"] = "x", ["transient"] = true, ["quiet"] = true });
+        var id = made.Value!["id"]!.GetValue<string>();
+        await env.AdvanceAsync(TimeSpan.FromSeconds(20));
+        env.Module.Change(e => e.Pause(id, env.Time.GetUtcNow()));
+        await env.AdvanceAsync(TimeSpan.FromHours(2));
+        env.Module.Change(e => e.Resume(id, env.Time.GetUtcNow()));
+        await env.AdvanceAsync(TimeSpan.FromSeconds(40));
+
+        Assert.True(await Wait.UntilAsync(() => Volatile.Read(ref finished) is not null));
+        Assert.Equal(start + TimeSpan.FromHours(2) + TimeSpan.FromSeconds(60), finished!.Payload!["at"]!.GetValue<DateTimeOffset>());
+    }
+
+    [Fact]
     public async Task Timers_of_planned_actions_are_quiet_not_saved_and_report_their_id()
     {
         // P3-5: the core starts a timer for an action an assistant planned ("transient", "quiet"); it runs the action itself.

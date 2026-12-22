@@ -222,6 +222,9 @@
   <data name="Privacy_NowOff" xml:space="preserve">
     <value>Die ue Bar ist auf Bildschirmaufnahmen wieder sichtbar.</value>
   </data>
+  <data name="Agent_MaterialLimit" xml:space="preserve">
+    <value>Grenze für Stoff pro Frage erreicht</value>
+  </data>
   <data name="Agent_LimitReached" xml:space="preserve">
     <value>Angehalten: höchstens {0} Aktionen pro Nachricht – mit einer neuen Nachricht geht es weiter</value>
   </data>

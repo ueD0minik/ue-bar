@@ -124,6 +124,10 @@ Akkustand?“, „Pinn mir ‚Seite 42‘ an“, „Schau dir meinen Pin an und 
   jede Steuer-Aktion – eine Folie mit „Schalte das WLAN aus“ schaltet nie von selbst etwas.
 - Home Assistant: nur Geräte, die in Home Assistant **für Assist freigegeben** sind. Mit einem Token, das kein
   Administrator ist, nimmt die ue Bar stattdessen die Geräte auf deinen Kacheln (1.12.0; die Seite „Werkzeuge“ sagt es).
+- **Experten-Rollen** (1.13.0): Ein Plugin kann Rollen mit eigenem Stoff und eigenen Werkzeugen anbieten, gewählt oben
+  im Chat („Rolle: keine“). Zusammen antworten [Bibliothek](https://github.com/ueD0minik/ue-bar-plugins/tree/main/bibliothek)
+  und Claude-Plugin aus deinen eigenen Textdateien und nennen die Quelle. Die Werkzeuge einer Rolle lesen nur und sind
+  nur da, solange sie gewählt ist.
 - **Zeit und geplante Aktionen** (1.12.0, Claude-Plugin 1.4.0): Der Assistent kennt Datum und Uhrzeit und kann
   **warten** (bis 60 s) oder eine Aktion **planen** – „Mach das Licht an und in 2 Minuten wieder aus“. Du beantwortest eine
   Frage für den ganzen Plan; jeder geplante Schritt steht als Timer („Licht aus (Claude)“) mit **Abbrechen** in der
@@ -250,7 +254,8 @@ mit eigener Version und einer ZIP in den Releases, nicht im Installer:
 
 | Plugin | Was es kann |
 |---|---|
-| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren), Werkzeuge der ue Bar mit deiner Freigabe (1.3.0), geplante Aktionen, eigene Screenshots und Skills (1.4.0) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
+| [Claude](https://github.com/ueD0minik/ue-bar-plugins/tree/main/claude) | Claude in der Bar: Chat, `c <Frage>`, Inhalts-Aktionen (zum Screenshot fragen, zusammenfassen, übersetzen, korrigieren), Werkzeuge der ue Bar mit deiner Freigabe (1.3.0), geplante Aktionen, eigene Screenshots und Skills (1.4.0), Experten-Rollen (1.5.0) – mit deinem Claude-Abo über Claude Code oder einem API-Schlüssel; nichts wird gespeichert |
+| [Bibliothek](https://github.com/ueD0minik/ue-bar-plugins/tree/main/bibliothek) | Experten-Rollen mit deinem eigenen Stoff: Textdateien in einem Ordner neben der portablen exe (oder im Profil), die Rolle im Chat wählen, Antworten aus deinem Stoff mit Quelle – gesucht wird auf deinem PC, verschickt werden nur die passenden Stellen |
 
 ### Plugins von anderen
 

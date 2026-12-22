@@ -180,6 +180,10 @@ public partial class App : Application
                 DeviceName = () => general.Current.DeviceName,
             };
 
+            // P4-1: where the portable exe is (a plugin may keep a folder of the user next to it) and where caches go.
+            _registry.Host.PortableDirectory = AppInfo.IsPortable ? System.IO.Path.GetDirectoryName(Environment.ProcessPath) : null;
+            _registry.Host.LocalDirectory = AppPaths.LocalRoot;
+
             // Pins (P2-5): kept by the core, drawn by the app; picking a screen area and the clipboard for plugins.
             var pinManager = new UeBar.Core.Pins.PinManager(paths.Pins, _log);
             pinManager.Load();
